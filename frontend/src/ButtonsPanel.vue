@@ -9,12 +9,21 @@ import type { Action } from './control-catalog'
 import { closeControl, openControl } from './button-draft'
 import type { Control } from './button-draft'
 import ControlScheme from './ControlScheme.vue'
+import UiSelect from './UiSelect.vue'
 
 const props = defineProps<{ device: 'mouse' | 'keyboard'; updated: Date | null; model: string; available: boolean }>()
 const emit = defineEmits<{ modal: [open: boolean] }>()
 const assignments = useButtonAssignments(props.device, () => props.available, () => props.updated)
 const { state, error, savedCid, read } = assignments
 const mediaKeys = Object.entries(mediaNames).map(([code, name]) => [Number(code), name] as const)
+const mediaOptions = mediaKeys.map(([value, label]) => ({ value, label }))
+const actionKinds = [
+  { value: 'default', label: 'Стандартна дія' },
+  { value: 'keys', label: 'Комбінація клавіш' },
+  { value: 'media', label: 'Медіаклавіша' },
+  { value: 'desktop', label: 'Файл стільниці' },
+  { value: 'command', label: 'Команда' }
+]
 const invalid = ref('')
 const recording = ref(false)
 const chord = ref<number[]>([])
@@ -279,14 +288,8 @@ onBeforeUnmount(() => {
             :aria-label="`Призначення: ${control.label}`">
             <div class="setting-row">
               <label for="button-action">Дія</label>
-              <select id="button-action" :value="state.draft.kind"
-                @change="chooseKind(($event.target as HTMLSelectElement).value as Action['kind'])">
-                <option value="default">Стандартна дія</option>
-                <option value="keys">Комбінація клавіш</option>
-                <option value="media">Медіаклавіша</option>
-                <option value="desktop">Файл стільниці</option>
-                <option value="command">Команда</option>
-              </select>
+              <UiSelect id="button-action" :model-value="state.draft.kind" :options="actionKinds"
+                @change="chooseKind($event as Action['kind'])" />
             </div>
             <p class="button-explain">{{ actionCards[state.draft.kind].short }}
               <a :href="`#action-guide?device=${device}&kind=${state.draft.kind}`">Довідник дій</a>
@@ -298,9 +301,8 @@ onBeforeUnmount(() => {
             </div>
             <div v-if="state.draft.kind === 'media'" class="setting-row">
               <label for="button-media">Медіаклавіша</label>
-              <select id="button-media" v-model.number="state.draft.code" @change="write">
-                <option v-for="[code, name] in mediaKeys" :key="code" :value="code">{{ name }}</option>
-              </select>
+              <UiSelect id="button-media" :model-value="state.draft.code" :options="mediaOptions"
+                @change="state.draft.code = $event as number; write()" />
             </div>
             <div v-if="state.draft.kind === 'desktop'" class="setting-row rename">
               <label for="button-desktop">Ідентифікатор .desktop</label>

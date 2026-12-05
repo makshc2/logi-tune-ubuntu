@@ -109,6 +109,9 @@ def mouse_controls(device, features):
     return controls
 
 
+DELAYS = ("backlight_hands_out", "backlight_hands_in", "backlight_power")
+
+
 def keyboard_controls(device, features):
     controls = []
     if (index := features.get(0x40A3)) and 0x1815 in features:
@@ -122,7 +125,7 @@ def keyboard_controls(device, features):
             )
         )
     if index := features.get(0x1982):
-        enabled, options, supported, _, level, *_ = struct.unpack_from(
+        enabled, options, supported, _, level, hands_out, hands_in, power = struct.unpack_from(
             "<BBBHBHHH", device.request(index)
         )
         labels = [Option(value=255, label="Вимкнено")]
@@ -153,6 +156,24 @@ def keyboard_controls(device, features):
                     disabled=mode != 3,
                 )
             )
+        controls.extend(
+            Setting(
+                key=key,
+                label=label,
+                kind="range",
+                value=min(seconds * 5, 600),  # the device counts in 5-second units
+                minimum=5,
+                maximum=600,
+                step=5,
+                unit="с",
+                disabled=mode != 1,
+            )
+            for key, label, seconds in (
+                ("backlight_hands_out", "Вимкнути підсвічування після відходу рук", hands_out),
+                ("backlight_hands_in", "Тримати підсвічування, коли руки поруч", hands_in),
+                ("backlight_power", "Затримка при живленні від USB", power),
+            )
+        )
     return controls
 
 
@@ -174,7 +195,7 @@ def apply(device, features, change):
     elif key == "fn_swap":
         host = device.request(features[0x1815])[3]
         device.request(features[0x40A3], 1, bytes((host, value)))
-    elif key in {"backlight", "light_level"}:
+    elif key in {"backlight", "light_level", *DELAYS}:
         index = features[0x1982]
         enabled, options, _, _, level, hands_out, hands_in, power = struct.unpack_from(
             "<BBBHBHHH", device.request(index)
@@ -183,6 +204,11 @@ def apply(device, features, change):
             enabled = int(value != 255)
             if enabled:
                 options = (options & ~0x18) | (value << 3)
+        elif key in DELAYS:
+            hands_out, hands_in, power = (
+                -(-value // 5) if name == key else old
+                for name, old in zip(DELAYS, (hands_out, hands_in, power), strict=True)
+            )
         else:
             level = value
         data = struct.pack(

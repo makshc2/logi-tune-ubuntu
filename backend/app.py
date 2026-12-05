@@ -412,6 +412,28 @@ async def test_sound(request: Request):
         request.app.state.probes[DeviceId.dock].invalidate()
 
 
+@app.post("/api/dock/test-microphone")
+async def test_microphone(request: Request):
+    require_panel(request)
+    try:
+        peak = await asyncio.to_thread(dock_settings.test_microphone)
+        return {"unavailable": None, "message": f"Мікрофон дока працює. Піковий рівень — {peak}%."}
+    except (ValueError, OSError, subprocess.SubprocessError) as error:
+        return {"unavailable": change_error(error)}
+
+
+@app.post("/api/camera/reset")
+async def reset_camera(request: Request) -> SettingsPage:
+    require_panel(request)
+    try:
+        controls = await asyncio.to_thread(camera_settings.reset_defaults)
+        return SettingsPage(controls=controls)
+    except (ValueError, HidError, OSError, subprocess.SubprocessError) as error:
+        return SettingsPage(unavailable=change_error(error))
+    finally:
+        request.app.state.probes[DeviceId.camera].invalidate()
+
+
 @app.get("/docs/capture-dock.md")
 def capture_instructions():
     return FileResponse(ROOT / "docs" / "capture-dock.md", media_type="text/plain; charset=utf-8")

@@ -1,3 +1,4 @@
+import errno
 import json
 import os
 import tempfile
@@ -81,4 +82,33 @@ def settings(change: Change | None):
             result = editors(fd)
             actual = next(item for item in result if item.key == change.key)
             remember(change.key, actual.value)
+        return result
+
+
+def reset_defaults():
+    """Return every writable control to the value the camera reports as its default."""
+    with _lock, capture_node(camera_usb(), os.O_RDWR) as (fd, _):
+        pending = [
+            c
+            for c in sorted(controls(fd), key=lambda c: c.kind not in {2, 3, 9})
+            if c.id in LABELS and c.value is not None and not c.flags & 4 and c.default is not None
+        ]
+        # Switches and menus go first: automatic modes lock the manual controls behind them.
+        for _ in range(3):
+            failed = []
+            for c in pending:
+                try:
+                    ioctl(fd, 28, CONTROL.pack(c.id, c.default))
+                except OSError as error:
+                    if error.errno not in (errno.EACCES, errno.EINVAL, errno.EBUSY):
+                        raise
+                    failed.append(c)
+            if not failed:
+                break
+            pending = failed
+        else:
+            raise ValueError("Не вдалося скинути: " + ", ".join(c.name for c in failed) + ".")
+        result = editors(fd)
+        for item in result:
+            remember(item.key, item.value)
         return result

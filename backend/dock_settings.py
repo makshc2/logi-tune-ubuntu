@@ -1,6 +1,11 @@
+import array
 import logging
 import re
+import signal
+import subprocess
+import tempfile
 import time
+import wave
 from pathlib import Path
 
 from . import dock_hid, dock_protocol
@@ -254,3 +259,60 @@ def settings(change: Change | None = None, *, test=False):
         finally:
             ensure_pcm(usb)
         return snapshot(usb)[2]
+
+
+MIC_SECONDS = 3
+
+
+def recorded_peak(path: Path) -> int:
+    """Peak level of a 16-bit mono recording, 0–100 %."""
+    try:
+        with wave.open(str(path)) as clip:
+            raw = clip.readframes(clip.getnframes())
+    except (wave.Error, EOFError):
+        raw = path.read_bytes()[44:]
+    samples = array.array("h", raw[: len(raw) // 2 * 2])
+    return round(100 * max((abs(v) for v in samples), default=0) / 32768)
+
+
+def test_microphone():
+    with _repair_lock:
+        devices = usb_devices("0acc")
+        if not devices:
+            raise ValueError("Док від’єднано.")
+        _, nodes, controls = snapshot(devices[0])
+        if "source" not in nodes:
+            raise ValueError("Вхід дока недоступний.")
+        if any(item.key == "mute_source" and item.value for item in controls):
+            raise ValueError("Мікрофон дока вимкнено. Увімкніть його й повторіть перевірку.")
+        with tempfile.TemporaryDirectory() as folder:
+            clip = Path(folder) / "mic.wav"
+            recorder = subprocess.Popen(
+                [
+                    "pw-record",
+                    "--target",
+                    nodes["source"][1],
+                    "--rate",
+                    "16000",
+                    "--channels",
+                    "1",
+                    "--format",
+                    "s16",
+                    str(clip),
+                ],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            try:
+                time.sleep(MIC_SECONDS)
+            finally:
+                recorder.send_signal(signal.SIGINT)
+                try:
+                    recorder.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    recorder.kill()
+                    recorder.wait()
+            peak = recorded_peak(clip) if clip.is_file() else 0
+        if peak < 1:
+            raise ValueError("Мікрофон не передав звуку. Скажіть щось і повторіть перевірку.")
+        return peak

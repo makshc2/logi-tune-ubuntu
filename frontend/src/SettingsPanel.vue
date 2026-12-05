@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { Volume2 } from '@lucide/vue'
+import { Mic, RotateCcw, Volume2 } from '@lucide/vue'
 import CalendarPanel from './CalendarPanel.vue'
+import EqSlider from './EqSlider.vue'
+import UiSelect from './UiSelect.vue'
 import { api } from './devices'
 import type { DeviceId } from './devices'
 
@@ -38,7 +40,7 @@ let version = 0
 let reading = false
 
 const mouseKeys = ['dpi', 'ratchet', 'threshold', 'wheel_reverse', 'wheel_high', 'thumb_reverse']
-const keyboardKeys = ['fn_swap', 'backlight', 'light_level']
+const keyboardKeys = ['fn_swap', 'backlight', 'light_level', 'backlight_hands_out', 'backlight_hands_in', 'backlight_power']
 const cameraKeys = ['v4l2_00980900', 'v4l2_00980901', 'v4l2_00980902', 'v4l2_0098091b', 'v4l2_009a090c', 'v4l2_00980918']
 const audioKeys = ['volume_sink', 'mute_sink', 'volume_source', 'mute_source']
 const eqKeys = ['eq_band_1', 'eq_band_2', 'eq_band_3', 'eq_band_4', 'eq_band_5']
@@ -56,6 +58,8 @@ function remaining(keys: string[]) {
 const defaults = computed(() => ordered(defaultKeys))
 const bands = computed(() => ordered(eqKeys))
 const manualConfirmed = computed(() => controls.value.find(item => item.key === 'backlight')?.value === 3)
+const autoConfirmed = computed(() => controls.value.find(item => item.key === 'backlight')?.value === 1)
+const delayKeys = ['backlight_hands_out', 'backlight_hands_in', 'backlight_power']
 const groups = computed(() => {
   if (props.device === 'dock') return [
     { id: 'audio', title: 'Звук', items: ordered(audioKeys) },
@@ -70,7 +74,8 @@ const groups = computed(() => {
   ]
   if (props.device === 'camera') return [
     { id: 'camera-main', title: '', items: ordered(cameraKeys) },
-    { id: 'camera-extra', title: '', items: remaining(cameraKeys) }
+    { id: 'camera-extra', title: '', items: remaining(cameraKeys) },
+    { id: 'camera-reset', title: '', items: [] }
   ]
   const keys = props.device === 'mouse' ? mouseKeys : keyboardKeys
   return [{ id: 'daily', title: 'Зараз', items: [...ordered(keys), ...remaining(keys)] }]
@@ -111,7 +116,7 @@ async function read() {
 }
 
 function edit(setting: Setting, next: number) {
-  if (setting.disabled || (setting.key === 'light_level' && !manualConfirmed.value)) return
+  if (setting.disabled || (setting.key === 'light_level' && !manualConfirmed.value) || (delayKeys.includes(setting.key) && !autoConfirmed.value)) return
   statusKey.value = setting.key
   version++
   queue.set(setting.key, next)
@@ -189,7 +194,7 @@ async function setDefaults() {
   }
 }
 
-async function dockAction(key: 'dock-name' | 'sound') {
+async function dockAction(key: 'dock-name' | 'sound' | 'microphone') {
   if (working.value) return
   statusKey.value = key
   working.value = true
@@ -198,7 +203,7 @@ async function dockAction(key: 'dock-name' | 'sound') {
   try {
     const { data } = key === 'dock-name'
       ? await api.put<{ unavailable: string | null; message: string }>('dock/name', { name: nameDraft.value.trim() }, config)
-      : await api.post<{ unavailable: string | null; message: string }>('dock/test-sound', {}, config)
+      : await api.post<{ unavailable: string | null; message: string }>(key === 'sound' ? 'dock/test-sound' : 'dock/test-microphone', {}, config)
     if (data.unavailable) throw new Error(data.unavailable)
     outcome(key, data.message)
     emit('changed')
@@ -210,8 +215,28 @@ async function dockAction(key: 'dock-name' | 'sound') {
   }
 }
 
+async function resetCamera() {
+  if (working.value) return
+  statusKey.value = 'camera-reset'
+  working.value = true
+  version++
+  queue.clear()
+  drafts.value = {}
+  try {
+    const { data } = await api.post<Page>('camera/reset', {}, { signal: lifetime.signal })
+    if (data.unavailable) throw new Error(data.unavailable)
+    controls.value = data.controls
+    outcome('camera-reset', 'Налаштування камери скинуто до стандартних.')
+    emit('changed')
+  } catch (error) {
+    if (!lifetime.signal.aborted) outcome('camera-reset', error instanceof Error ? error.message : 'Скидання не підтверджено.', true)
+  } finally {
+    working.value = false
+  }
+}
+
 function rowStatus(key: string) {
-  if (statusKey.value === key && working.value) return 'Застосування…'
+  if (statusKey.value === key && working.value) return key === 'microphone' ? 'Говоріть у мікрофон — запис 3 с…' : 'Застосування…'
   return rowMessages.value[key]?.text
 }
 
@@ -246,16 +271,31 @@ onBeforeUnmount(() => { window.clearTimeout(timer); lifetime.abort() })
         <button class="refresh" type="button" :disabled="working" @click="dockAction('sound')">
           <Volume2 :size="16" aria-hidden="true" /> Перевірити звук
         </button>
-        <span v-if="rowStatus('sound')" class="row-status" role="status">{{ rowStatus('sound') }}</span>
+        <button class="refresh" type="button" :disabled="working" @click="dockAction('microphone')">
+          <Mic :size="16" aria-hidden="true" /> Перевірити мікрофон
+        </button>
+        <span v-if="rowStatus('sound')" class="row-status" :class="{ 'row-error': rowMessages.sound?.error }" role="status">{{ rowStatus('sound') }}</span>
+        <span v-if="rowStatus('microphone')" class="row-status" :class="{ 'row-error': rowMessages.microphone?.error }" role="status">{{ rowStatus('microphone') }}</span>
+      </div>
+    </section>
+    <section v-else-if="group.id === 'camera-reset' && controls.length" class="panel">
+      <div class="setting-row">
+        <button class="refresh" type="button" :disabled="working" @click="resetCamera">
+          <RotateCcw :size="16" aria-hidden="true" /> Скинути до стандартних
+        </button>
+        <span v-if="rowStatus('camera-reset')" class="row-status" :class="{ 'row-error': rowMessages['camera-reset']?.error }" role="status">{{ rowStatus('camera-reset') }}</span>
       </div>
     </section>
     <template v-else-if="group.items.length || group.id === 'audio' && defaults.length || group.id === 'equalizer' && bands.length">
       <h2 v-if="group.title" class="section-title">{{ group.title }}</h2>
       <div class="panel">
         <div v-for="item in group.items" :key="item.key" class="setting-row"
-          :class="{ stack: item.kind === 'range' && !(item.key === 'light_level' && !manualConfirmed) || item.key === 'ratchet' || item.key === 'backlight' }">
+          :class="{ stack: item.kind === 'range' && !(item.key === 'light_level' && !manualConfirmed) && !(delayKeys.includes(item.key) && !autoConfirmed) || item.key === 'ratchet' || item.key === 'backlight' }">
           <template v-if="item.key === 'light_level' && !manualConfirmed">
             <span>{{ item.label }}</span><small class="muted">лише в режимі «Вручну»</small>
+          </template>
+          <template v-else-if="delayKeys.includes(item.key) && !autoConfirmed">
+            <span>{{ item.label }}</span><small class="muted">лише в режимі «Автоматично»</small>
           </template>
           <template v-else-if="item.kind === 'range'">
             <div class="setting-value">
@@ -276,10 +316,8 @@ onBeforeUnmount(() => { window.clearTimeout(timer); lifetime.abort() })
           </template>
           <template v-else-if="item.kind === 'choice'">
             <label :for="'edit-' + item.key">{{ item.label }}</label>
-            <select :id="'edit-' + item.key" :value="value(item)" :disabled="item.disabled"
-              @change="edit(item, Number(($event.target as HTMLSelectElement).value))">
-              <option v-for="option in item.options" :key="option.value" :value="option.value">{{ option.label }}</option>
-            </select>
+            <UiSelect :id="'edit-' + item.key" :model-value="value(item)" :options="item.options" :disabled="item.disabled"
+              @change="edit(item, $event as number)" />
           </template>
           <template v-else-if="item.kind === 'switch'">
             <span :id="'label-' + item.key">{{ item.label }}</span>
@@ -303,10 +341,10 @@ onBeforeUnmount(() => { window.clearTimeout(timer); lifetime.abort() })
         </div>
         <div v-if="group.id === 'equalizer' && bands.length" class="setting-row equalizer">
           <div v-for="item in bands" :key="item.key" class="eq-band">
-            <input :id="'edit-' + item.key" type="range" :min="item.minimum" :max="item.maximum" :step="item.step"
-              :aria-label="item.label" aria-orientation="vertical" :disabled="item.disabled" :value="value(item)"
-              :style="{ '--fill': percent(item) }" @input="edit(item, ($event.target as HTMLInputElement).valueAsNumber)">
-            <label :for="'edit-' + item.key">{{ item.label.replace(/^Еквалайзер:\s*/, '') }}</label>
+            <EqSlider :model-value="value(item)" :min="item.minimum" :max="item.maximum" :step="item.step"
+              :label="item.label" :disabled="item.disabled" @update:model-value="edit(item, $event)" />
+            <output class="eq-value">{{ value(item) > 0 ? '+' : '' }}{{ value(item) }}</output>
+            <span class="eq-name">{{ item.label.replace(/^Еквалайзер:\s*/, '') }}</span>
           </div>
           <template v-for="item in bands" :key="item.key">
             <span v-if="rowStatus(item.key)" class="row-status" :class="{ 'row-error': rowMessages[item.key]?.error }" role="status">{{ rowStatus(item.key) }}</span>

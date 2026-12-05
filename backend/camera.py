@@ -85,6 +85,7 @@ class Control:
     step: int
     flags: int
     menu_label: str | None
+    default: int | None = None
 
     def display(self) -> str:
         if self.value is None:
@@ -139,7 +140,7 @@ def controls(fd: int) -> list[Control]:
             if error.errno == errno.EINVAL:
                 break
             raise
-        ident, kind, name, minimum, maximum, step, _, flags, _, _ = entry
+        ident, kind, name, minimum, maximum, step, default, flags, _, _ = entry
         if ident <= last:
             raise ValueError("Некоректна відповідь V4L2.")
         last = ident
@@ -153,7 +154,9 @@ def controls(fd: int) -> list[Control]:
             value = None
         label = LABELS.get(ident, name.split(b"\0", 1)[0].decode(errors="replace"))
         menu = menu_value(fd, ident, value, kind) if kind in {3, 9} and value is not None else None
-        result.append(Control(ident, label, kind, value, minimum, maximum, step, flags, menu))
+        result.append(
+            Control(ident, label, kind, value, minimum, maximum, step, flags, menu, default)
+        )
     return result
 
 
