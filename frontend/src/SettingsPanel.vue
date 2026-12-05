@@ -58,7 +58,7 @@ function remaining(keys: string[]) {
 const defaults = computed(() => ordered(defaultKeys))
 const bands = computed(() => ordered(eqKeys))
 const manualConfirmed = computed(() => controls.value.find(item => item.key === 'backlight')?.value === 3)
-const autoConfirmed = computed(() => controls.value.find(item => item.key === 'backlight')?.value === 1)
+const delaysAvailable = computed(() => controls.value.find(item => item.key === 'backlight')?.value !== 255)
 const delayKeys = ['backlight_hands_out', 'backlight_hands_in', 'backlight_power']
 const groups = computed(() => {
   if (props.device === 'dock') return [
@@ -116,7 +116,7 @@ async function read() {
 }
 
 function edit(setting: Setting, next: number) {
-  if (setting.disabled || (setting.key === 'light_level' && !manualConfirmed.value) || (delayKeys.includes(setting.key) && !autoConfirmed.value)) return
+  if (setting.disabled || (setting.key === 'light_level' && !manualConfirmed.value) || (delayKeys.includes(setting.key) && !delaysAvailable.value)) return
   statusKey.value = setting.key
   version++
   queue.set(setting.key, next)
@@ -290,12 +290,12 @@ onBeforeUnmount(() => { window.clearTimeout(timer); lifetime.abort() })
       <h2 v-if="group.title" class="section-title">{{ group.title }}</h2>
       <div class="panel">
         <div v-for="item in group.items" :key="item.key" class="setting-row"
-          :class="{ stack: item.kind === 'range' && !(item.key === 'light_level' && !manualConfirmed) && !(delayKeys.includes(item.key) && !autoConfirmed) || item.key === 'ratchet' || item.key === 'backlight' }">
+          :class="{ stack: item.kind === 'range' && !(item.key === 'light_level' && !manualConfirmed) && !(delayKeys.includes(item.key) && !delaysAvailable) || item.key === 'ratchet' || item.key === 'backlight' }">
           <template v-if="item.key === 'light_level' && !manualConfirmed">
             <span>{{ item.label }}</span><small class="muted">лише в режимі «Вручну»</small>
           </template>
-          <template v-else-if="delayKeys.includes(item.key) && !autoConfirmed">
-            <span>{{ item.label }}</span><small class="muted">лише в режимі «Автоматично»</small>
+          <template v-else-if="delayKeys.includes(item.key) && !delaysAvailable">
+            <span>{{ item.label }}</span><small class="muted">лише при ввімкненому підсвічуванні</small>
           </template>
           <template v-else-if="item.kind === 'range'">
             <div class="setting-value">

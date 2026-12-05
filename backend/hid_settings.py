@@ -166,7 +166,7 @@ def keyboard_controls(device, features):
                 maximum=600,
                 step=5,
                 unit="с",
-                disabled=mode != 1,
+                disabled=mode == 255,
             )
             for key, label, seconds in (
                 ("backlight_hands_out", "Вимкнути підсвічування після відходу рук", hands_out),
