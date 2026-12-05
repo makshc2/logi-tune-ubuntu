@@ -444,9 +444,19 @@ def protocol_description():
     return FileResponse(ROOT / "docs" / "dock-protocol.md", media_type="text/plain; charset=utf-8")
 
 
+class UiFiles(StaticFiles):
+    """Файли з хешем в імені кешуються браузером; index.html завжди перевіряється заново."""
+
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        if not path.startswith("assets/"):
+            response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
 frontend = ROOT / "frontend" / "dist"
 if (frontend / "index.html").is_file():
-    app.mount("/", StaticFiles(directory=frontend, html=True), name="ui")
+    app.mount("/", UiFiles(directory=frontend, html=True), name="ui")
 else:
 
     @app.get("/")

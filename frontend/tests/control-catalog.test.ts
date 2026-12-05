@@ -207,3 +207,12 @@ test('MX Keys S function keys, media keys and shortcuts', () => {
   assert.deepEqual(noted, ['011C'])
   assert.ok(keyboard['011C'].every(r => r.note))
 })
+
+test('test_key_names', async () => {
+  const { keyId, keyName, keyHint } = await import('../src/key-names.ts')
+  assert.equal(keyName(keyId(evdevCodes.MetaLeft!)!), 'Super (ліва)')
+  assert.equal(keyName('KeyZ'), 'Z')
+  assert.equal(keyName('Digit5'), '5')
+  assert.ok(keyHint('MetaLeft'))
+  for (const id of Object.keys(evdevCodes)) assert.notEqual(keyName(id), '')
+})

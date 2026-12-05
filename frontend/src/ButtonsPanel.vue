@@ -229,7 +229,7 @@ onBeforeUnmount(() => {
   <div ref="panel">
     <header class="screen-title buttons-heading">
       <div>
-        <a class="back-link" :href="'#' + device">← {{ model }}</a>
+        <a class="back-link nav-button" :href="'#' + device">← {{ model }}</a>
         <h1>Кнопки</h1>
         <p class="muted">{{ model }}<template v-if="state.page"> · {{ buttonCountLabel(controls.length) }}</template></p>
       </div>
@@ -292,7 +292,7 @@ onBeforeUnmount(() => {
                 @change="chooseKind($event as Action['kind'])" />
             </div>
             <p class="button-explain">{{ actionCards[state.draft.kind].short }}
-              <a :href="`#action-guide?device=${device}&kind=${state.draft.kind}`">Довідник дій</a>
+              <a class="nav-button" :href="`#action-guide?device=${device}&kind=${state.draft.kind}&cid=${control.cid}`">Довідник дій ›</a>
             </p>
             <div v-if="state.draft.kind === 'keys'" class="setting-row">
               <output aria-live="polite">{{ recording ? chordLabel(chord) || 'Натисніть комбінацію…' : chordLabel(state.draft.codes) }}</output>
@@ -338,7 +338,7 @@ onBeforeUnmount(() => {
 <style scoped>
 .buttons-heading { position: relative; flex-wrap: wrap; margin-bottom: 8px; }
 .buttons-heading p { font-size: 12px; }
-.back-link { display: inline-block; margin-bottom: 6px; font-size: 12px; }
+.back-link { margin-bottom: 8px; }
 .info-overview { gap: 5px; }
 .buttons-warning, .buttons-empty { font-size: 13px; color: var(--muted); padding: 10px 0; }
 .skeletons { padding-block: 8px; }

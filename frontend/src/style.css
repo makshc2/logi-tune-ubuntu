@@ -112,12 +112,18 @@ a[aria-current=page]:active {
   min-height: 34px;
   margin: 8px 12px 0;
   padding: 0 10px;
-  border: 1px solid transparent;
+  border: 1px solid #3a3a3a;
   border-radius: 10px;
-  color: #d5d5d5;
+  background: var(--surface);
+  color: #e8e8e8;
   font-size: 13px;
+  font-weight: 600;
   text-decoration: none;
 }
+.guide-link::after { content: "›"; margin-left: auto; font-size: 18px; line-height: 1; color: var(--accent); }
+.guide-link:hover { border-color: var(--accent); }
+.nav-button { display: inline-flex; align-items: center; gap: 6px; min-height: 26px; padding: 0 12px; border: 1px solid var(--selected-border); border-radius: 99px; background: var(--tint); color: var(--accent); font-size: 12.5px; font-weight: 650; text-decoration: none; }
+.nav-button:hover { background: #2d3d31; border-color: var(--accent); }
 .guide-link[aria-current] { background: var(--surface); color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
 
 .panel-body { position: relative; flex: 1; min-height: 0; }

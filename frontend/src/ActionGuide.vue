@@ -4,8 +4,11 @@ import { actionCards, modelNames, modelNotes, recipeCatalog } from './action-gui
 import { sameAction } from './button-draft'
 import type { GuideRecipe } from './action-guide-catalog'
 import type { Action, Device } from './control-catalog'
-import { actionSummary } from './control-catalog'
+import { actionSummary, explain } from './control-catalog'
 import { useDevices } from './devices'
+import ButtonLocator from './ButtonLocator.vue'
+import KeyboardMap from './KeyboardMap.vue'
+import { keyHint, keyId, keyName } from './key-names'
 import { assignmentErrors, useButtonAssignments } from './useButtonAssignments'
 
 const props = defineProps<{ query: string }>()
@@ -14,6 +17,8 @@ const requestedDevice = params.get('device')
 const kind = params.get('kind')
 const context = (requestedDevice === 'mouse' || requestedDevice === 'keyboard') &&
   kind && Object.hasOwn(actionCards, kind) ? requestedDevice : null
+const requestedCid = params.get('cid')
+const focusCid = ref(context && requestedCid && Object.hasOwn(recipeCatalog[context], requestedCid) ? requestedCid : null)
 const inventory = useDevices()
 const labels = { mouse: 'Миша', keyboard: 'Клавіатура' }
 const filters = ['all', 'mouse', 'keyboard'] as const
@@ -70,16 +75,31 @@ function describe(action?: Action) {
   }
   return actionSummary(action)
 }
+const openTip = ref<string | null>(null)
+function chordKeys(action: Action) {
+  if (action.kind !== 'keys') return []
+  return action.codes.flatMap(code => {
+    const id = keyId(code)
+    return id ? [{ id, name: keyName(id), hint: keyHint(id) }] : []
+  })
+}
+function setTip(id: string, open: boolean) {
+  if (open) openTip.value = id
+  else if (openTip.value === id) openTip.value = null
+}
 const recipes = computed(() => {
   const needle = search.value.trim().toLocaleLowerCase('uk-UA')
   return Object.fromEntries(sections.map(({ device }) => [
     device,
-    filter.value !== 'all' && filter.value !== device ? [] : Object.entries(recipeCatalog[device]).flatMap(([cid, list]) =>
-      list.filter(recipe => !needle || [recipe.title, recipe.description, describe(recipe.action), cid]
-        .some(text => text.toLocaleLowerCase('uk-UA').includes(needle)))
-        .map(recipe => ({ cid, recipe }))
-    )
-  ])) as Record<Device, { cid: string; recipe: GuideRecipe }[]>
+    filter.value !== 'all' && filter.value !== device ? [] : Object.entries(recipeCatalog[device])
+      .filter(([cid]) => !focusCid.value || cid === focusCid.value)
+      .map(([cid, list]) => ({
+        cid,
+        items: list.filter(recipe => !needle || [recipe.title, recipe.description, describe(recipe.action), cid]
+          .some(text => text.toLocaleLowerCase('uk-UA').includes(needle)))
+      }))
+      .filter(group => group.items.length)
+  ])) as Record<Device, { cid: string; items: GuideRecipe[] }[]>
 })
 const noResults = computed(() => sections.every(({ device }) => !recipes.value[device].length))
 onMounted(() => {
@@ -89,13 +109,19 @@ onMounted(() => {
 
 <template>
   <header class="screen-title guide-title">
-    <div><h1>Довідник дій</h1><p class="muted">Рецепти для кнопок, що вже є</p></div>
+    <div>
+      <a v-if="focusCid && context" class="nav-button back" :href="'#' + context + '/buttons'">← До кнопок</a>
+      <h1>Довідник дій</h1><p class="muted">Рецепти для кнопок, що вже є</p></div>
   </header>
-  <div class="guide-search">
+  <div v-if="!focusCid" class="guide-search">
     <input ref="searchField" v-model="search" type="search" aria-label="Пошук рецептів"
       placeholder="Пошук: вкладка, звук, знімок…" />
   </div>
-  <div class="guide-filters" role="group" aria-label="Пристрій">
+  <p v-if="focusCid" class="focus-note" role="status">
+    Показано рецепти лише для вибраної кнопки.
+    <button type="button" class="refresh" @click="focusCid = null">Показати всі кнопки</button>
+  </p>
+  <div v-if="!focusCid" class="guide-filters" role="group" aria-label="Пристрій">
     <button v-for="item in filters" :key="item" type="button" :aria-pressed="filter === item" @click="filter = item">
       {{ filterLabels[item] }}
     </button>
@@ -104,7 +130,7 @@ onMounted(() => {
     Рецептів не знайдено
     <button class="refresh" type="button" @click="clearSearch">Очистити пошук</button>
   </div>
-  <section v-for="section in sections" :key="section.device" :data-device="section.device" class="model">
+  <section v-for="section in sections" v-show="!focusCid || section.device === context" :key="section.device" :data-device="section.device" class="model">
     <h2 class="section-title">
       <button v-if="filter === 'all' || filter === section.device" type="button" class="model-toggle"
         :aria-expanded="expanded[section.device]" :aria-controls="'recipes-' + section.device" @click="toggle(section.device)">
@@ -114,7 +140,7 @@ onMounted(() => {
       <span v-else>{{ labels[section.device] }} · {{ modelNames[section.device] }}</span>
     </h2>
     <div v-show="expanded[section.device] && (filter === 'all' || filter === section.device)" :id="'recipes-' + section.device" class="recipe-list">
-      <p class="model-note">{{ modelNotes[section.device] }}</p>
+      <p v-if="!focusCid" class="model-note">{{ modelNotes[section.device] }}</p>
       <p v-if="section.state.page?.warning" class="notice">{{ section.state.page.warning }}</p>
       <p v-if="section.state.page?.injection === 'denied'" class="notice">Введення клавіш недоступне.
         Комбінації клавіш і медіаклавіші можна зберегти. Стандартна дія, файл стільниці й команда працюють незалежно від віртуальної клавіатури.</p>
@@ -124,31 +150,52 @@ onMounted(() => {
         <button v-if="section.error === 'read'" type="button" class="refresh" @click="section.read">Спробувати ще</button>
       </div>
       <p v-if="section.savedCid" role="status" class="action-result">Збережено</p>
-        <article v-for="{ cid, recipe } in recipes[section.device]" :key="cid + recipe.title" :data-cid="cid" class="recipe">
-          <header><h3>{{ recipe.title }}</h3><span>{{ labels[section.device] }} · <code>{{ cid }}</code></span></header>
+      <section v-for="group in recipes[section.device]" :key="group.cid" :data-cid-group="group.cid" class="button-group">
+        <h3 class="group-title"><ButtonLocator :device="section.device" :cid="group.cid" :owner="labels[section.device]" /></h3>
+        <p class="group-explain">{{ explain(section.device, group.cid) }}</p>
+        <template v-for="recipe in group.items" :key="group.cid + recipe.title">
+        <article :data-cid="group.cid" class="recipe">
+          <header><h4>{{ recipe.title }}</h4></header>
           <p class="proposal"><span class="sr-only">Запропонована дія: </span>{{ describe(recipe.action) }}</p>
+          <ul v-if="chordKeys(recipe.action).length" class="key-names" aria-label="Клавіші комбінації">
+            <li v-for="key in chordKeys(recipe.action)" :key="key.id"
+              @mouseenter="setTip(group.cid + recipe.title + key.id, true)" @mouseleave="setTip(group.cid + recipe.title + key.id, false)">
+              <kbd>{{ key.name }}</kbd>
+              <button type="button" class="key-info" :aria-label="'Де на клавіатурі: ' + key.name"
+                :aria-expanded="openTip === group.cid + recipe.title + key.id" :aria-describedby="'tip-' + group.cid + recipe.title + key.id"
+                @click="setTip(group.cid + recipe.title + key.id, true)"
+                @focus="setTip(group.cid + recipe.title + key.id, true)" @blur="setTip(group.cid + recipe.title + key.id, false)"
+                @keydown.esc="setTip(group.cid + recipe.title + key.id, false)">i</button>
+              <div v-if="openTip === group.cid + recipe.title + key.id" :id="'tip-' + group.cid + recipe.title + key.id" role="tooltip" class="key-tip">
+                <KeyboardMap :key-id="key.id" />
+                <span>{{ key.name }}<template v-if="key.hint"> — {{ key.hint }}</template></span>
+              </div>
+            </li>
+          </ul>
           <p>{{ recipe.description }}</p>
           <p v-if="recipe.note" class="caution">{{ recipe.note }}</p>
-          <p v-if="section.current(cid)">Поточна дія: {{ describe(section.current(cid)) }}</p>
-          <template v-if="sameAction(section.current(cid), recipe.action)">
+          <p v-if="section.current(group.cid)">Поточна дія: {{ describe(section.current(group.cid)) }}</p>
+          <template v-if="sameAction(section.current(group.cid), recipe.action)">
             <p>Уже призначено</p>
-            <template v-if="section.mayReset(cid, recipe.action)">
+            <template v-if="section.mayReset(group.cid, recipe.action)">
               <p>Скидання поверне штатну поведінку кнопки.</p>
-              <button type="button" class="refresh" @click="section.reset(cid, recipe.action)">Повернути стандартну дію</button>
+              <button type="button" class="refresh" @click="section.reset(group.cid, recipe.action)">Повернути стандартну дію</button>
             </template>
           </template>
           <template v-else>
-            <p v-if="section.current(cid) && section.current(cid)?.kind !== 'default'">Рецепт замінить поточну власну дію цієї кнопки.</p>
-            <button type="button" class="refresh" :disabled="!section.available(cid)"
-              @click="section.apply(cid, recipe.action)">Застосувати</button>
+            <p v-if="section.current(group.cid) && section.current(group.cid)?.kind !== 'default'">Рецепт замінить поточну власну дію цієї кнопки.</p>
+            <button type="button" class="refresh" :disabled="!section.available(group.cid)"
+              @click="section.apply(group.cid, recipe.action)">Застосувати</button>
           </template>
         </article>
+        </template>
+      </section>
     </div>
   </section>
-  <h2 class="section-title">Види дій</h2>
+  <h2 class="section-title">{{ focusCid ? "Про вибраний вид дії" : "Види дій" }}</h2>
   <section class="action-types">
     <div class="card-grid">
-      <article v-for="(card, type) in actionCards" :key="type" class="guide-card">
+      <article v-for="(card, type) in actionCards" v-show="!focusCid || type === kind" :key="type" class="guide-card">
         <h3 :id="'action-card-' + type" tabindex="-1">{{ card.title }}</h3>
         <p>{{ card.result }}</p>
         <p>{{ card.useCase }}</p>
@@ -161,6 +208,7 @@ onMounted(() => {
 
 <style scoped>
 .guide-title { margin-bottom: 8px; }
+.back { margin-bottom: 8px; }
 .guide-title p { font-size: 12px; }
 .guide-search { margin: 0 12px 8px; }
 .guide-search input { width: 100%; height: 36px; border-color: var(--line); border-radius: 10px; padding: 0 12px; background: var(--surface); }
@@ -172,10 +220,21 @@ onMounted(() => {
 .recipe-list, .action-types { margin: 0 12px; }
 .recipe, .guide-card { background: var(--surface); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; }
 .recipe header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 8px; }
-.recipe header span { color: var(--muted); font-size: 11px; }
-.recipe h3, .guide-card h3 { font-size: 14px; overflow-wrap: anywhere; }
+.recipe header > span { color: var(--muted); font-size: 11px; }
+.recipe h4, .guide-card h3 { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
 .recipe p, .guide-card p, .model-note { font-size: 12.5px; color: var(--muted); line-height: 1.4; margin-block: 4px; overflow-wrap: anywhere; }
 .recipe .proposal { color: var(--accent); font-size: 13px; font-weight: 650; }
 .recipe button { margin-top: 5px; }
 .caution { font-style: italic; }
+.button-group { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); }
+.button-group:first-of-type { margin-top: 4px; }
+.group-title { font-size: 13px; letter-spacing: .02em; margin: 0; }
+.group-explain { font-size: 12px; color: var(--muted); margin: 2px 0 8px; }
+.focus-note { margin: 0 12px 8px; font-size: 12.5px; color: var(--muted); display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.key-names { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 6px 0 2px; padding: 0; }
+.key-names li { position: relative; display: flex; align-items: center; gap: 4px; }
+.key-names kbd { border: 1px solid var(--line); border-radius: 6px; padding: 1px 7px; font: 600 12px inherit; color: var(--text, #eee); background: #262626; }
+.recipe .key-info { margin: 0; width: 18px; height: 18px; min-height: 0; padding: 0; border-radius: 50%; border: 1px solid var(--muted); background: transparent; color: var(--muted); font: italic 700 11px serif; line-height: 1; }
+.key-tip { position: absolute; z-index: 10; top: calc(100% + 6px); left: 0; width: min(380px, 80vw); padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: #141414; box-shadow: 0 6px 20px #000a; }
+.key-tip span { display: block; margin-top: 6px; font-size: 12px; color: var(--muted); }
 </style>
