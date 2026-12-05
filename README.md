@@ -1,136 +1,111 @@
-# Панель Logitech для Ubuntu
+# Logitech Panel for Ubuntu
 
-Відкрийте меню застосунків GNOME та знайдіть **Панель Logitech**. Вона відкривається в окремому вікні Ubuntu. Повторний запуск піднімає вже відкрите вікно. З термінала той самий застосунок запускає `gtk-launch logi-tune-ubuntu`.
+English · [Українська](README.uk.md)
 
-Виберіть пристрій ліворуч. Праворуч з’являться його налаштування. Зміни застосовуються одразу. Після запису панель зчитує фактичне значення. Пункт **Відомості про пристрій** містить серійні номери, можливості прошивки та технічні параметри.
+A local control panel for Logitech devices on Ubuntu (GNOME). It talks to the hardware directly (HID++, vendor HID, V4L2, PipeWire) and does not need Logitech software or the cloud. Settings are applied immediately and read back from the device.
 
-## Керування пристроями
+> **Unofficial.** This project is not affiliated with, endorsed by, or sponsored by Logitech. "Logitech", "Logi", "Logi Tune" and device names are trademarks of their owners and are used only to identify compatible hardware. No Logitech binaries, models or firmware are included.
 
-| Пристрій | Налаштування |
+## Supported devices
+
+| Device | What you can do |
 |---|---|
-| Logi Dock | Гучність і вимкнення динаміка та мікрофона в PipeWire, вибір типового входу й виходу, профіль із цифровим мікрофоном, апаратний рівень і mute захоплення Headset. Кнопка **Перевірити звук** відтворює повідомлення Yaru через динамік дока й перевіряє PCM. Через керівний інтерфейс HID можна змінити назву дока та еквалайзер (пресети й п’ять смуг). Панель показує також версію прошивки та серійний номер. Кожен запис перед виконанням звіряє серійний номер HID з USB і після виконання зчитує значення з дока. |
-| C920 PRO | Повзунки та перемикачі з V4L2, зокрема масштаб, яскравість, фокус, експозиція і баланс білого. Автоматичні режими визначають доступність відповідних ручних параметрів. **Увімкнути перегляд** відкриває відео 640 × 480 приблизно з 15 кадрами/с. **Віддзеркалити** змінює і перегляд, і збережене зображення. **Зберегти кадр** відкриває системне вікно вибору файлу PNG. |
-| MX Master 3S | Заряд і стан батареї, хости Easy-Switch, DPI, режим і поріг SmartShift, напрямок основного та бічного коліщаток, роздільність основного коліщатка. Діапазон DPI повертає прошивка. Застосунок зчитує DPI з миші при кожному запуску. |
-| MX Keys S | Заряд і стан батареї, хости, режим верхнього ряду F1–F12 для поточного хоста та підтримувані прошивкою режими підсвічування. Рівень яскравості можна змінити в ручному режимі. Розкладкою керує GNOME. |
+| Logi Dock | Speaker and microphone volume/mute (PipeWire), default input/output, digital-mic profile, headset capture level and mute. Dock name and equalizer (presets and five bands) over HID. Firmware version and serial number. "Test sound" plays a message through the dock speaker. |
+| C920 PRO | V4L2 controls: zoom, brightness, focus, exposure, white balance and more (auto modes gate the manual ones). Live preview (640 × 480, ~15 fps), mirror, save frame as PNG. |
+| MX Master 3S | Battery, Easy-Switch hosts, DPI, SmartShift mode and threshold, wheel direction and resolution. |
+| MX Keys S | Battery, hosts, F1–F12 mode for the current host, backlight modes and manual brightness. |
 
-Для зміни параметрів Bolt миша й клавіатура мають бути активні на цьому хості Easy-Switch. Клієнт HID++ працює з окремими приймачами, перевіряє спарений пристрій перед записом і використовує software ID `0x06`. У встановленого Solaar це `0x0B`. Сповіщення від прошивки про батарею й конфігурацію оновлюють знімок. Налаштування DPI зберігає сама миша.
+Also included: a Google Calendar block on the dock page (read-only; secret iCal URL, system calendars, or your own OAuth Desktop client), dock-light reminders before meetings, experimental button assignment, and a tray indicator with battery levels.
 
-Панель розпізнає C920 за USB `046d:08e5`, її шляхом у sysfs та можливостями вузла захоплення. Для перегляду вона підключається до цього самого джерела через PipeWire. Перегляд завершується при переході на інший пристрій, втраті фокусу або закритті вікна. Якщо інша програма вже зайняла камеру через V4L2, панель показує повідомлення. Останні підтверджені значення повзунків записуються у `~/.local/state/logi-tune-ubuntu/state.json`. При відкритті панель показує поточні значення з камери.
+Mouse and keyboard writes require the device to be active on this Easy-Switch host. Every write verifies the paired device first and reads the value back afterwards.
 
-Застосунок відображає список програмованих кнопок. Призначення власних дій належить до фази 3. Протокол дока реалізовано лише в межах знімка Windows Logi Tune: назва, еквалайзер, прошивка й серійний номер. Ambient light, sidetone і рівень мікрофона дока не входять до програми. Ambient light у цій версії Tune на сторінці дока відсутній. Рівень мікрофона та гучність динаміка керуються стандартними запитами USB Audio, тож їх уже покриває ALSA. Події кнопок Call, Video і Mute розібрано в кодеку, але панель їх не опрацьовує. [Опис протоколу дока](docs/dock-protocol.md). Для RightLight на цій ревізії C920 бракує підтвердженого селектора. RightSight, календар, власний прошивальник, Logitech ID та телеметрія до складу програми не входять. [Інструкція зі зняття трафіку дока](docs/capture-dock.md)
+**Tested on:** ASUS ExpertBook B1502CVA, Ubuntu GNOME (Wayland), Logi Dock firmware 1.6.28, C920 PRO, MX Master 3S and MX Keys S over Bolt. Other hardware revisions and desktops are untested. Reports are welcome.
 
-## Google Календар
+## Install
 
-Сторінка Logi Dock містить блок **Календар Google**. Він показує зустрічі на найближчі 24 години та відкриває в браузері посилання на Meet, Teams або Zoom. Доступ лише на читання. Підключити можна секретною адресою iCal календаря (без проєкту Google Cloud) або власним OAuth-клієнтом Desktop app (`calendar.events.readonly`). Адреса чи токен лежать у GNOME Keyring, а не в репозиторії, файлах стану чи журналах. [Покрокова інструкція](docs/calendar-google.md). Файл OAuth-клієнта лежить у `~/.config/logi-tune-ubuntu/google-client.json` з правами `600`.
-
-Це єдина частина панелі, що звертається до хмарних сервісів: `accounts.google.com`, `oauth2.googleapis.com` і `www.googleapis.com`. Інші адреси код відхиляє. Кнопка Call на доці зараз не відкриває зустрічі: подію цієї кнопки без дзвінка ще не підтверджено записом.
-
-## Встановлення для цього користувача
-
-Вікно GNOME запускається через системний `/usr/bin/python3` з PyGObject, GTK 3 і WebKitGTK 4.1. Vue 3 працює всередині вікна. Pinia та Axios з’єднують інтерфейс із користувацьким демоном FastAPI на `127.0.0.1:8765`. Для роботи потрібні PipeWire, WirePlumber, утиліти ALSA та GStreamer із модулями `pipewiresrc`, `videorate`, `videoconvert`, `jpegenc` і `multipartmux`. Тест звуку використовує файл теми Yaru.
-
-Для індикатора заряду в Ubuntu встановіть системний пакет `gir1.2-ayatanaappindicator3-0.1` і скористайтеся сеансом із підтримкою AppIndicator. У меню індикатора видно заряд миші й клавіатури, а також дії **Сховати панель** або **Показати панель** і **Вийти**. Заряд оновлюється і при схованій панелі. За підтримки основної активації й підказок один клік перемикає панель, а підказка показує обидва стани. У типовому Ubuntu GNOME ці дії доступні через меню. Ярлик повторно відкриває те саме вікно. Без пакета або хоста індикатора закриття панелі завершує GUI. Дія **Вийти** завершує GUI та прибирає індикатор. Локальна служба продовжує працювати.
-
-Для встановлення потрібні Python від 3.12, uv, systemd, системні `python3-gi`, `gir1.2-gtk-3.0` і `gir1.2-webkit2-4.1`. Для збірки інтерфейсу ще Node.js 22.12+ з npm (якщо немає `frontend/dist`). Встановлення залежностей потребує доступу до реєстрів пакетів або локального кешу. Проєкт можна клонувати в будь-який каталог зі «звичайним» шляхом (літери, цифри, `._/+-`): скрипт підставляє його в службу й ярлик.
+Requirements: Ubuntu with systemd, PipeWire/WirePlumber, Python 3.12+, [uv](https://docs.astral.sh/uv/), Node.js 22.12+ with npm (to build the UI), and the system packages `python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1` (plus `gir1.2-ayatanaappindicator3-0.1` for the tray indicator). GStreamer with `pipewiresrc`, `videorate`, `videoconvert`, `jpegenc` and `multipartmux` is needed for the camera preview.
 
 ```sh
-git clone <адреса-репозиторію> ~/logi-tune-ubuntu
+git clone <repository-url> ~/logi-tune-ubuntu
 cd ~/logi-tune-ubuntu
-install/install.sh --with-udev   # --with-udev потребує sudo й ставить правило доступу до USB
-gtk-launch logi-tune-ubuntu
+install/install.sh --with-udev      # --with-udev uses sudo to install USB access rules
+gtk-launch logi-tune-ubuntu          # or open "Панель Logitech" from the GNOME app menu
 ```
 
-Параметри `install/install.sh`: `--no-build` (не збирати середовище та інтерфейс), `--with-udev`, `--no-start`, `--dock-fix` (обхід тихого динаміка дока, див. нижче). Видалення: `install/uninstall.sh [--purge] [--with-udev]`. Файли `install/*.in` — шаблони служби й ярлика.
+`install/install.sh` options: `--no-build` (reuse existing venv/UI), `--with-udev`, `--no-start`, `--dock-fix` (see below). It installs a user systemd service (`logi-tune-ubuntu.service`) and a desktop entry pointing at the checkout, so keep the clone where it is. The path must contain only letters, digits and `._/+-`.
 
-Ручне встановлення (для розробки)
+Uninstall: `install/uninstall.sh [--purge] [--with-udev]`.
+
+Useful commands:
+
+```sh
+systemctl --user status logi-tune-ubuntu.service
+journalctl --user -u logi-tune-ubuntu.service -b
+systemctl --user restart logi-tune-ubuntu.service   # after updating the code
+```
+
+### USB access
+
+`install/70-logi-tune-ubuntu.rules` grants the active session access (uaccess) to the hidraw nodes of the supported models, the C920 V4L2 node and `/dev/uinput` (needed for assigned key combinations). Install it with `--with-udev` or manually:
+
+```sh
+sudo install -m644 install/70-logi-tune-ubuntu.rules /etc/udev/rules.d/
+sudo udevadm control --reload-rules
+```
+
+Reconnect the devices afterwards. For launching commands and `.desktop` files from button assignments, import the session environment before (re)starting the service: `systemctl --user import-environment WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS`.
+
+### Quiet Logi Dock speaker workaround
+
+The dock's PCM control reports a 0.00–0.39 dB scale, so hardware volume can drop PCM to zero. `install/install.sh --dock-fix` installs:
+
+- `~/.local/bin/logi-dock-pcm.sh` — sets PCM back to 100% (reads as 99) when it drifts;
+- `logi-dock-pcm.service` / `.timer` — runs the script at start and every 2 minutes;
+- `~/.config/wireplumber/wireplumber.conf.d/logi-dock.conf` — enables `api.alsa.soft-mixer` and `api.alsa.ignore-dB` for the dock card (any serial number).
+
+Reconnect the dock or run `systemctl --user restart wireplumber` afterwards. For speakerphone use pick the "analog output + digital microphone" profile. Check the state with:
+
+```sh
+wpctl status -n
+amixer -c Dock sget PCM          # Playback should be 99
+wpctl inspect <dock card id>     # both ALSA properties should be true
+```
+
+The panel also shows a **Repair PCM** button when the value deviates.
+
+### Optional
+
+- Tray indicator: needs an AppIndicator host (default in Ubuntu GNOME). Without it, closing the window quits the GUI.
+- `desktop/focus-monitor@logi-tune.local` — a GNOME Shell extension that reports the active window's monitor to the panel. It is not installed by `install.sh`.
+
+## Google Calendar
+
+The dock page can show meetings for the next 24 hours and open Meet, Teams or Zoom links. Access is read-only. Connect with a secret iCal address (no Google Cloud project) or your own OAuth Desktop client (`calendar.events.readonly`). Secrets are stored in GNOME Keyring, never in the repository, state files or logs. See [docs/calendar-google.md](docs/calendar-google.md) (Ukrainian).
+
+This is the only part that talks to the cloud: `accounts.google.com`, `oauth2.googleapis.com` and `www.googleapis.com`; other hosts are rejected.
+
+## Security model
+
+The service listens on `127.0.0.1:8765` only and has no authentication: any local process can use it. Write requests and the camera stream require the `X-Logi-Request: 1` header, which the app window sends automatically. Do not expose the port to the network.
+
+## Development
 
 ```sh
 uv sync --locked
 npm --prefix frontend ci
-./install/check-resources && npm --prefix frontend run build
-sed "s#@APP_DIR@#$PWD#g" install/logi-tune-ubuntu.service.in | install -Dm644 /dev/stdin ~/.config/systemd/user/logi-tune-ubuntu.service
-sed "s#@APP_DIR@#$PWD#g" install/logi-tune-ubuntu.desktop.in | install -Dm644 /dev/stdin ~/.local/share/applications/logi-tune-ubuntu.desktop
-systemctl --user daemon-reload
-systemctl --user enable --now logi-tune-ubuntu.service
+uv run ruff check .
+uv run pytest -q                                  # hardware (live) tests are excluded
+npm --prefix frontend run typecheck
+node --test frontend/tests/*.test.ts
+npm --prefix frontend run build
 ```
 
-Після оновлення вихідного коду й збірки виконайте `systemctl --user restart logi-tune-ubuntu.service`. Стан служби показує `systemctl --user status logi-tune-ubuntu.service`. Журнал відкриває `journalctl --user -u logi-tune-ubuntu.service -b`.
+`./install/check-resources` refuses to continue on a loaded or low-memory machine; run builds and tests one at a time. Live tests (`uv run pytest -m live -q`) change real device settings and restore them; they need the devices connected and the camera free. Protocol notes: [docs/dock-protocol.md](docs/dock-protocol.md), capturing dock traffic: [docs/capture-dock.md](docs/capture-dock.md). Most other documentation is currently in Ukrainian (see [README.uk.md](README.uk.md) for the full reference, including the HTTP API).
 
-### Доступ до USB
+## Compatibility with Solaar
 
-На перевіреній машині доступ надає активна сесія. Якщо після перепідключення з’явиться повідомлення про брак доступу, адміністратор може встановити правило для перелічених моделей.
+The HID++ client uses its own software ID `0x06`; Solaar uses `0x0B`, so their replies do not collide.
 
-```sh
-sudo install -m644 install/70-logi-tune-ubuntu.rules /etc/udev/rules.d/70-logi-tune-ubuntu.rules
-sudo udevadm control --reload-rules
-```
+## License
 
-Після цього перепідключіть потрібний пристрій у зручний момент. Правило надає активній сесії доступ через uaccess до hidraw цих пристроїв і V4L2 C920. Події клавіатури та споживчі медіаклавіші дока залишаються у віданні GNOME.
-
-Це саме правило, встановлене наведеною командою `sudo install -m644`, надає активній сесії доступ до `/dev/uinput` для призначених комбінацій клавіш і медіаклавіш. Для запуску команд і файлів `.desktop` у графічній сесії виконайте в її терміналі `systemctl --user import-environment WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS` перед запуском або перезапуском служби. Введення клавіш через uinput працює незалежно від цих змінних.
-
-## Обхід тихого динаміка Logi Dock
-
-Репозиторій містить усе потрібне: `install/logi-dock-pcm.sh`, `install/logi-dock-pcm.{service,timer}` і `install/wireplumber/logi-dock.conf` (збігається з будь-яким серійним номером дока). `install/install.sh --dock-fix` ставить їх у `~/.local/bin`, `~/.config/systemd/user` і `~/.config/wireplumber/wireplumber.conf.d` та вмикає таймер. Після цього перепідключіть дока або виконайте `systemctl --user restart wireplumber`.
-
-Шкала PCM цього дока повідомляє 0,00–0,39 дБ. Апаратна гучність за такої шкали може скинути PCM на нуль. Чинний файл `~/.config/wireplumber/wireplumber.conf.d/logi-dock.conf` вмикає `api.alsa.soft-mixer` і `api.alsa.ignore-dB` для картки дока. Профіль робочого комплекту — `output:analog-stereo+input:iec958-stereo`. Вхід гарнітури analog-input-headset-mic належить окремому роз’єму.
-
-Після відновлення стану ALSA на підключенні наявний таймер `logi-dock-pcm.timer` викликає `~/.local/bin/logi-dock-pcm.sh` через однойменну службу. Панель читає значення саме з рядка каналу Playback. При відхиленні від 99 з’являється кнопка **Відновити PCM**. Після зміни звуку демон також перевіряє PCM та за потреби викликає цей самий скрипт. Перед записом гучності або профілю демон перевіряє обидві властивості WirePlumber. Для спікерфона вибирайте **Аналоговий вихід і цифровий мікрофон**. Інсталювати додатковий таймер, редагувати `asound.state` або перезапускати звукові служби не потрібно.
-
-Перевірка поточного стану
-
-```sh
-wpctl status -n
-amixer -c Dock sget PCM
-systemctl --user is-enabled logi-dock-pcm.timer
-```
-
-У списку знайдіть поточний ID **картки** дока та виконайте `wpctl inspect ID`. Обидві властивості мають значення true. Рядок поточного відтворення в amixer має містити Playback 99. Список виходів ноутбука містить Headphones та HDMI. Для ручного відновлення PCM скористайтеся кнопкою на сторінці дока або наявним скриптом. Номер картки ALSA може змінитися після перепідключення.
-
-## API і перевірки
-
-`GET /api/devices` повертає масив `devices`. Окремий пристрій доступний на `/api/{device}`, де `device` приймає `dock`, `mouse`, `keyboard` або `camera`. Перший запит під час опитування може повернути статус зчитування. Поле `unavailable` містить українське пояснення помилки пристрою.
-
-- `GET /api/{device}/settings` повертає поточні значення, допустимі діапазони та списки вибору.
-- `PUT /api/{device}` приймає JSON із полями `key` та `value` й повертає повторно зчитані параметри.
-- `POST /api/dock/repair-pcm` і `POST /api/dock/test-sound` повертають результат дії з доком.
-- `GET /api/calendar` повертає стан календаря. `POST /api/calendar/ical` (тіло `{url}`), `/connect`, `/disconnect` та `/join` виконують дії.
-- `PUT /api/dock/name` приймає `{"name": "..."}`: лише друковані символи ASCII, до 31 байта. Відповідь підтверджується читанням назви з дока.
-- `GET /api/camera/stream` повертає потік MJPEG або причину недоступності камери. Записи й перегляд потребують заголовка `X-Logi-Request: 1`. Вікно надсилає його автоматично.
-
-```sh
-uv run --locked ruff check backend desktop tests
-./install/check-resources && npm --prefix frontend run typecheck
-./install/check-resources && uv run --locked pytest -q
-```
-
-Звичайний запуск pytest виключає позначку live. Для повного живого приймання увімкніть обидва пристрої Bolt на цьому хості, звільніть камеру і виконайте `./install/check-resources && uv run --locked pytest -m live -q`.
-
-Живий тест дока змінює пресет еквалайзера, п’яту смугу та назву через API панелі, звіряє кожне значення прямим читанням з HID і відновлює початкові значення. Розбір знімка перевіряє `./install/decode-dock-capture captures/<сесія>`. Тест DPI відкриває вікно GNOME, пересуває повзунок на один крок, звіряє результат із Solaar і перезапускає службу панелі. Тест клавіатури змінює режим F1–F12, режим підсвічування та ручну яскравість через це саме вікно. Він перевіряє значення через Solaar і порівнює таймери підсвічування до та після запису. Обидва тести повертають початкові налаштування, якщо пристрій усе ще має тестові значення. Щоб перевірити тільки ці дві функції, виконайте `./install/check-resources && uv run --locked pytest -m live -k 'native_dpi or native_keyboard' -q`. Окремий тест камери вимірює фактичний темп передачі 46 кадрів.
-
-Усі прогони виконуйте послідовно. Скрипт відмовить у запуску при доступній пам’яті нижче 1500 МіБ або хвилинному навантаженні від кількості ядер.
-
-## Приймання на ASUS ExpertBook B1502CVA
-
-Перевірено 3 грудня 2026 року у сесії GNOME Wayland. Значення нижче — знімок під час приймання. Панель зчитує поточні дані з пристроїв.
-
-| Пристрій | Результат |
-|---|---|
-| MX Master 3S | Батарея 95%, DPI 1000. Обидва значення збіглися з Solaar під час роботи демона. Після перезапуску служби DPI лишився 1000. |
-| MX Keys S | Батарея 80%, 34 функції HID++, 17 клавіш із прапорцем reprogrammable. Solaar і панель розрізняють обидва приймачі Bolt. |
-| Logi Dock | Вихід 69%, цифровий вхід 64%. Перевірка через wpctl з відносним кроком 0% зберегла обидва рівні каналів та апаратний PCM 99. Типовим входом був цифровий мікрофон дока. На ноутбуці доступні HDMI 1–3 і Headphones. |
-| C920 PRO | Вузол захоплення повернув 17 контролів та USB-дескриптор містив 6 extension units. Серед них № 11 із GUID ffe52d21-8030-4e2c-82d9-f587d00540bd. Придатність для запису RightLight потребує окремої перевірки. Після зчитування служба звільнила відеовузол. |
-
-4 грудня у вікні GNOME змінено гучність дока з 45% до 44% і повернуто 45%. Після обох змін і відтворення повідомлення Yaru апаратний PCM дорівнював 99. Під час перегляду C920 масштаб змінено зі 100 до 101 та повернуто до 100. Значення підтверджено окремим читанням V4L2. Через системний діалог збережено тестовий PNG 640 × 480. Другий клієнт PipeWire отримав відео одночасно з панеллю. Після закриття перегляду окремий клієнт V4L2 отримав кадр. Також перевірено повідомлення про зайняту камеру при вже відкритому прямому потоці V4L2.
-
-Після виправлення початкових дублікатів кадрів темп потоку C920 становив 14,8 кадра/с. Через `UVCIOC_CTRL_QUERY` перевірено заявлені селектори 9, 15 та 17 модуля № 11. Вони відповіли на GET_INFO і GET_LEN. Даних для ототожнення будь-якого з них із RightLight на цій ревізії немає.
-
-Після підключення обох пристроїв Bolt 4 грудня повзунком у вікні GNOME змінено чутливість MX Master 3S з 1000 до 1050 DPI. Solaar незалежно зчитав 1050 DPI. Після перезапуску служби панель знову зчитала з миші 1050. Початкові 1000 DPI відновлено та підтверджено повторним читанням.
-
-На MX Keys S для хоста WDD02034 у вікні ввімкнено мультимедійні функції F1–F12 і повернуто звичайні функціональні клавіші. Перевірено ручне, вимкнене й автоматичне підсвічування. У ручному режимі яскравість змінено з 2 до 3 і повернуто до 2. Після перевірки Solaar знову зчитав автоматичне підсвічування та початкові таймери 25, 5 і 70 секунд відповідно для відведених рук, рук на клавіатурі та зовнішнього живлення.
-
-Для відновлення з PCM нижче 99 використано автономний тест із підставним скриптом.
-
-## Ліцензія
-
-Застосунок поширюється за [GNU GPL версії 3](LICENSE). Сторонні залежності зберігають власні ліцензії. Бінарники, моделі й прошивки Logitech до складу проєкту не входять.
+[GNU GPL v3](LICENSE). Third-party dependencies keep their own licenses.
