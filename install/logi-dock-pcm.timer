@@ -1,0 +1,10 @@
+[Unit]
+Description=Reapply Logi Dock hardware volume
+
+[Timer]
+OnStartupSec=15
+OnUnitActiveSec=2min
+AccuracySec=30
+
+[Install]
+WantedBy=timers.target

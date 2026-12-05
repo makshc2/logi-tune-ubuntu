@@ -1,0 +1,176 @@
+#!/usr/bin/python3
+import argparse
+import csv
+import fcntl
+import json
+import os
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+from datetime import UTC, datetime
+from pathlib import Path
+
+VM = "logi-dock-capture"
+ROOT = Path(__file__).resolve().parents[1]
+STATE = Path.home() / ".local/state/logi-tune-ubuntu/dock-capture"
+CHANNELS = tuple(f"channel-{i}.pcap" for i in range(1, 5))
+PRODUCTS = {0x0ACC, 0x093B, 0x093C, 0x093D}
+
+
+def utc():
+    return datetime.now(UTC)
+
+
+def monitor(alias, prop):
+    query = {
+        "execute": "qom-get",
+        "arguments": {"path": f"/machine/peripheral/{alias}", "property": prop},
+    }
+    result = subprocess.run(
+        ["virsh", "-c", "qemu:///session", "qemu-monitor-command", VM, json.dumps(query)],
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )
+    if result.returncode:
+        raise ValueError("Спочатку запустіть ВМ Logi Dock у GNOME Boxes.")
+    reply = json.loads(result.stdout)
+    if "return" not in reply:
+        raise ValueError("Канал запису недоступний у запущеній ВМ.")
+    return reply["return"]
+
+
+def current():
+    target = STATE / "current"
+    if not target.is_symlink():
+        raise ValueError("Спочатку виконайте begin.")
+    return target.resolve(strict=True)
+
+
+def begin():
+    live = STATE / "live"
+    allowed = {(-1, 0x046D, pid, -1, 1) for pid in PRODUCTS}
+    for i, filename in enumerate(CHANNELS, 1):
+        alias = f"ua-dock-{i}"
+        rules = [
+            tuple(int(v, 0) for v in row.split(":")) for row in monitor(alias, "filter").split("|")
+        ]
+        if rules[-1:] != [(-1, -1, -1, -1, 0)] or set(rules[:-1]) != allowed:
+            raise ValueError("Фільтр USB гостьової системи не відповідає цьому доку.")
+        if Path(monitor(alias, "pcap")) != live / filename:
+            raise ValueError("У ВМ змінився шлях запису.")
+    pointer = STATE / "current"
+    if pointer.is_symlink():
+        previous = current()
+        for name in CHANNELS:
+            src = live / name
+            if src.exists() and (previous / name).samefile(src):
+                src.unlink()
+        if not any((live / name).exists() for name in CHANNELS):
+            return previous
+    if not all((live / name).is_file() for name in CHANNELS):
+        raise ValueError("QEMU ще не відкрив усі чотири файли.")
+    runs = STATE / "sessions"
+    runs.mkdir(exist_ok=True)
+    folder = Path(tempfile.mkdtemp(prefix=utc().strftime("%Y%m%dT%H%M%SZ-"), dir=runs))
+    for name in CHANNELS:
+        os.link(live / name, folder / name)
+    with (folder / "actions.tsv").open("x", encoding="utf-8") as out:
+        out.write("Час UTC\tСекунди Unix\tДія\n")
+    pending = STATE / ".current-new"
+    pending.unlink(missing_ok=True)
+    pending.symlink_to(folder)
+    os.replace(pending, pointer)
+    for name in CHANNELS:
+        (live / name).unlink()
+    return folder
+
+
+def mark(folder, label):
+    label = " ".join(label.split())
+    if not label:
+        raise ValueError("Введіть опис дії.")
+    now = utc()
+    with (folder / "actions.tsv").open("a", encoding="utf-8", newline="") as out:
+        csv.writer(out, delimiter="\t", lineterminator="\n").writerow(
+            (now.isoformat(timespec="milliseconds"), f"{now.timestamp():.6f}", label)
+        )
+
+
+def export_channel(source, dest):
+    with source.open("rb") as inp:
+        limit = os.fstat(inp.fileno()).st_size
+        if limit <= 24:
+            return 0
+        header = inp.read(24)
+        order = {b"\xd4\xc3\xb2\xa1": "<", b"\xa1\xb2\xc3\xd4": ">"}.get(header[:4])
+        if not order or struct.unpack_from(order + "I", header, 20)[0] != 220:
+            raise ValueError(f"Невідомий формат запису {source.name}.")
+        snaplen = struct.unpack_from(order + "I", header, 16)[0]
+        count = 0
+        with dest.open("xb") as out:
+            out.write(header)
+            while inp.tell() + 16 <= limit:
+                record = inp.read(16)
+                size = struct.unpack_from(order + "I", record, 8)[0]
+                if not 64 <= size <= min(snaplen, 16 * 1024 * 1024):
+                    raise ValueError(f"Пошкоджено запис {source.name}.")
+                if inp.tell() + size > limit:
+                    break
+                data = inp.read(size)
+                if len(data) != size:
+                    raise ValueError("Файл запису змінився під час експорту.")
+                if data[9] != 0:
+                    out.write(record)
+                    out.write(data)
+                    count += 1
+        if not count:
+            dest.unlink()
+        return count
+
+
+def save(folder):
+    with tempfile.TemporaryDirectory(prefix=".dock-capture-", dir=ROOT) as tmp:
+        export = Path(tmp) / "session"
+        export.mkdir()
+        counts = {name: export_channel(folder / name, export / name) for name in CHANNELS}
+        if not any(counts.values()):
+            raise ValueError("Пакетів дока ще немає. У Boxes увімкніть передавання пристроїв дока.")
+        shutil.copyfile(folder / "actions.tsv", export / "actions.tsv")
+        captures = ROOT / "captures"
+        captures.mkdir(exist_ok=True)
+        output = captures / (folder.name + "_" + utc().strftime("%H%M%S%fZ"))
+        export.rename(output)
+        print(output)
+        for name, count in counts.items():
+            if count:
+                print(f"{name} — {count} пакетів")
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Запис USB дока у запущеній ВМ GNOME Boxes.")
+    sub = parser.add_subparsers(dest="action", required=True)
+    sub.add_parser("begin", help="Підготувати файли для поточного запуску ВМ.")
+    sub.add_parser("mark", help="Позначити час дії.").add_argument("description")
+    sub.add_parser("save", help="Зберегти пакети й таблицю дій у captures/.")
+    args = parser.parse_args()
+    os.umask(0o077)
+    STATE.mkdir(mode=0o700, exist_ok=True, parents=True)
+    with (STATE / ".lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if args.action == "begin":
+            print(begin())
+        elif args.action == "mark":
+            mark(current(), args.description)
+        else:
+            save(current())
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        sys.exit(str(error))

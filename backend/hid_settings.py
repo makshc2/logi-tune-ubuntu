@@ -1,0 +1,224 @@
+import struct
+from itertools import pairwise
+
+from . import hid
+from .settings import Change, Option, Setting, validate
+
+
+def dpi_values(device, index):
+    data = device.request(index, 1, bytes(3))[1:]
+    values = []
+    words = iter(int.from_bytes(data[pos : pos + 2], "big") for pos in range(0, len(data) - 1, 2))
+    for word in words:
+        if not word:
+            break
+        if word >> 13 == 7:
+            step = word & 0x1FFF
+            last = next(words, 0)
+            if not values or not step or not values[-1] < last <= 65535:
+                raise hid.HidError("Некоректний діапазон DPI.")
+            values.extend(range(values[-1] + step, last + 1, step))
+        else:
+            values.append(word)
+    return values
+
+
+def mouse_controls(device, features):
+    controls = []
+    if index := features.get(0x2201):
+        values = dpi_values(device, index)
+        actual = hid.decode_dpi(device.request(index, 2))
+        if len(values) >= 2:
+            step = values[1] - values[0]
+            if step > 0 and all(b - a == step for a, b in pairwise(values)):
+                controls.append(
+                    Setting(
+                        key="dpi",
+                        label="Чутливість сенсора",
+                        kind="range",
+                        value=actual,
+                        minimum=values[0],
+                        maximum=values[-1],
+                        step=step,
+                        unit="DPI",
+                    )
+                )
+            else:
+                controls.append(
+                    Setting(
+                        key="dpi",
+                        label="Чутливість сенсора",
+                        kind="choice",
+                        value=actual,
+                        options=[Option(value=v, label=str(v)) for v in values],
+                    )
+                )
+    if index := features.get(0x2110):
+        mode, threshold = device.request(index)[:2]
+        controls.append(
+            Setting(
+                key="ratchet",
+                label="Режим коліщатка",
+                kind="choice",
+                value=mode,
+                options=[
+                    Option(value=2, label="Тріскачка"),
+                    Option(value=1, label="Вільне обертання"),
+                ],
+            )
+        )
+        controls.append(
+            Setting(
+                key="threshold",
+                label="Поріг SmartShift",
+                kind="range",
+                minimum=1,
+                maximum=50,
+                value=min(threshold, 50),
+            )
+        )
+    if index := features.get(0x2121):
+        caps = device.request(index)[1]
+        flags = device.request(index, 1)[0]
+        if caps & 8:
+            controls.append(
+                Setting(
+                    key="wheel_reverse",
+                    label="Зворотний напрямок основного коліщатка",
+                    kind="switch",
+                    value=int(bool(flags & 4)),
+                )
+            )
+        controls.append(
+            Setting(
+                key="wheel_high",
+                label="Висока роздільність коліщатка",
+                kind="switch",
+                value=int(bool(flags & 2)),
+            )
+        )
+    if index := features.get(0x2150):
+        controls.append(
+            Setting(
+                key="thumb_reverse",
+                label="Зворотний напрямок бічного коліщатка",
+                kind="switch",
+                value=device.request(index, 1)[1] & 1,
+            )
+        )
+    return controls
+
+
+def keyboard_controls(device, features):
+    controls = []
+    if (index := features.get(0x40A3)) and 0x1815 in features:
+        host = device.request(features[0x1815])[3:4]
+        controls.append(
+            Setting(
+                key="fn_swap",
+                label="Мультимедійні функції на F1–F12",
+                kind="switch",
+                value=device.request(index, 0, host)[1] & 1,
+            )
+        )
+    if index := features.get(0x1982):
+        enabled, options, supported, _, level, *_ = struct.unpack_from(
+            "<BBBHBHHH", device.request(index)
+        )
+        labels = [Option(value=255, label="Вимкнено")]
+        if supported & 8:
+            labels.append(Option(value=1, label="Автоматично"))
+        if supported & 32:
+            labels.append(Option(value=3, label="Вручну"))
+        mode = (options >> 3) & 3 if enabled else 255
+        if len(labels) > 1 and mode in {item.value for item in labels}:
+            controls.append(
+                Setting(
+                    key="backlight",
+                    label="Підсвічування",
+                    kind="choice",
+                    value=mode,
+                    options=labels,
+                )
+            )
+        levels = device.request(index, 2)[0]
+        if levels > 1 and supported & 32:
+            controls.append(
+                Setting(
+                    key="light_level",
+                    label="Рівень ручного підсвічування",
+                    kind="range",
+                    value=level,
+                    maximum=levels - 1,
+                    disabled=mode != 3,
+                )
+            )
+    return controls
+
+
+def apply(device, features, change):
+    key, value = change.key, change.value
+    if key == "dpi":
+        device.request(features[0x2201], 3, struct.pack(">BH", 0, value))
+    elif key in {"ratchet", "threshold"}:
+        data = (value, 0) if key == "ratchet" else (0, 255 if value == 50 else value)
+        device.request(features[0x2110], 1, bytes(data))
+    elif key in {"wheel_reverse", "wheel_high", "thumb_reverse"}:
+        thumb = key == "thumb_reverse"
+        index = features[0x2150 if thumb else 0x2121]
+        mode = bytearray(device.request(index, 1)[: 2 if thumb else 1])
+        mask = {"wheel_reverse": 4, "wheel_high": 2, "thumb_reverse": 1}[key]
+        pos = int(thumb)
+        mode[pos] = (mode[pos] & ~mask) | (mask if value else 0)
+        device.request(index, 2, bytes(mode))
+    elif key == "fn_swap":
+        host = device.request(features[0x1815])[3]
+        device.request(features[0x40A3], 1, bytes((host, value)))
+    elif key in {"backlight", "light_level"}:
+        index = features[0x1982]
+        enabled, options, _, _, level, hands_out, hands_in, power = struct.unpack_from(
+            "<BBBHBHHH", device.request(index)
+        )
+        if key == "backlight":
+            enabled = int(value != 255)
+            if enabled:
+                options = (options & ~0x18) | (value << 3)
+        else:
+            level = value
+        data = struct.pack(
+            "<BBBBHHH",
+            enabled,
+            options,
+            255,
+            level if (options >> 3) & 3 == 3 else 0,
+            hands_out,
+            hands_in,
+            power,
+        )
+        device.request(index, 1, data)
+    else:
+        raise ValueError("Невідомий параметр HID++.")
+
+
+def settings(kind: str, change: Change | None):
+    build = mouse_controls if kind == "mouse" else keyboard_controls
+    with hid._scan_lock:
+        for (receiver, slot, serial, expected), (_, features, _) in hid._capabilities.items():
+            if hid.MODELS[expected][0] != kind:
+                continue
+            with hid.open_receiver(receiver) as fd:
+                pair = hid.transact(fd, hid.encode_request(255, 0x83B5, bytes([80 + slot])))
+                model = int.from_bytes(pair[2:4], "little")
+                if pair[4:8].hex().upper() != serial or model != expected:
+                    continue
+                device = hid.Peripheral(fd, slot)
+                try:
+                    controls = build(device, features)
+                    if change:
+                        validate(controls, change)
+                        apply(device, features, change)
+                        controls = build(device, features)
+                except (IndexError, struct.error) as error:
+                    raise hid.HidError("Пристрій повернув неповну відповідь HID++.") from error
+                return controls
+    raise hid.HidError("Пристрій Bolt недоступний. Оновіть список пристроїв.")

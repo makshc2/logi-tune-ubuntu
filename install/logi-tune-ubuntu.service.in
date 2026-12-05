@@ -1,0 +1,15 @@
+[Unit]
+Description=Локальна панель пристроїв Logitech
+After=pipewire.service wireplumber.service
+
+[Service]
+Type=exec
+WorkingDirectory=@APP_DIR@
+ExecStart=@APP_DIR@/.venv/bin/python -m uvicorn backend.app:app --host 127.0.0.1 --port 8765 --no-access-log --no-proxy-headers
+Restart=on-failure
+RestartSec=4
+UMask=0077
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target

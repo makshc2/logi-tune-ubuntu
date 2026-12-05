@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 262" role="img" aria-labelledby="t d"><title id="t">MX Master 3S, вигляд зліва</title><desc id="d">Схема: передня й задня бічні кнопки, кнопка жестів під великим пальцем, бічне коліщатко.</desc>
+<!-- Власна схематична ілюстрація проєкту; не копія зображень Logitech. Вигляд і розміри наближені. -->
+<style>
+  .body{fill:#e7eee8;stroke:#6f877d;stroke-width:2}
+  .shape{fill:#fff;stroke:#9db0a6;stroke-width:1.5}
+  .metal{fill:#cfd8d3;stroke:#6f877d;stroke-width:1.5}
+  .part{fill:#fff;stroke:#6f877d;stroke-width:2;cursor:pointer}
+  .part:hover,.part:focus,.part.is-active{fill:#c9edaa;stroke:#1a6851;stroke-width:3}
+  .t{stroke:none;font:600 9px Inter,"Ubuntu Sans",sans-serif;fill:#173831;text-anchor:middle;pointer-events:none}
+  .note{font:500 11px Inter,"Ubuntu Sans",sans-serif;fill:#536c63}
+  .generic{fill:#f4f7f4;stroke:#d5dfd8;stroke-width:1;opacity:.55}
+  .dim{opacity:.55}
+</style>
+<path class="body" d="M24 128 L26 104 Q62 76 124 66 L252 62 Q292 64 308 98 L338 150 Q344 178 326 188 L254 194 L156 194 Q124 190 104 162 L44 154 Z"/>
+<path class="shape" d="M110 160 Q150 196 230 198 L322 186 L326 160 Q250 150 188 130 Z" opacity=".0"/>
+<rect class="metal" x="148" y="76" width="76" height="30" rx="9"/>
+<path d="M170 78v26M186 78v26M202 78v26" stroke="#6f877d" stroke-width="2"/>
+<text class="note" x="186" y="46" text-anchor="middle">бічне коліщатко: не налаштовується тут</text>
+<g id="cid-0056" class="part" tabindex="0" data-cid="0056" role="button" aria-label="Вперед (передня бічна кнопка)"><rect x="140" y="116" width="40" height="22" rx="6"/><text class="t" x="160" y="131">Вперед</text></g>
+<g id="cid-0053" class="part" tabindex="0" data-cid="0053" role="button" aria-label="Назад (задня бічна кнопка)"><rect x="188" y="116" width="40" height="22" rx="6"/><text class="t" x="208" y="131">Назад</text></g>
+<g id="cid-00C3" class="part" tabindex="0" data-cid="00C3" role="button" aria-label="Кнопка жестів (під великим пальцем)"><path d="M128 148 Q132 166 170 172 L270 172 Q290 160 288 148 Z"/><text class="t" x="206" y="164">Жести</text></g>
+<path d="M300 112 L306 112" stroke="#6f877d" stroke-width="2"/>
+<text class="note" x="30" y="226">Передня частина</text>
+<text class="note" x="330" y="226" text-anchor="end">Задня частина</text>
+<text class="note" x="180" y="250" text-anchor="middle">Вигляд зліва (ракурс для бічних кнопок)</text>
+</svg>

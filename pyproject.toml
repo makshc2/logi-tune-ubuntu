@@ -1,0 +1,19 @@
+[project]
+name = "logi-tune-ubuntu"
+version = "0.1.0"
+description = "Локальна панель пристроїв Logitech для Ubuntu"
+requires-python = ">=3.12"
+license = "GPL-3.0-only"
+dependencies = ["fastapi>=0.115,<1", "uvicorn>=0.34,<1"]
+
+[dependency-groups]
+dev = ["ruff", "pytest"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-m 'not live'"
+markers = ["live: потребує пристроїв поточної сесії"]
+
+[tool.ruff]
+line-length = 100

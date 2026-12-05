@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+cores=$(nproc)
+load=$(awk '{print $1,$2,$3}' /proc/loadavg)
+available=$(awk '/MemAvailable/ {printf "%.0f\n", $2/1024}' /proc/meminfo)
+printf 'Ядра: %s\nНавантаження: %s\nДоступна пам’ять: %s МіБ\n' "$cores" "$load" "$available"
+awk -v cores="$cores" -v load="${load%% *}" -v available="$available" 'BEGIN {
+    if (available < 1500 || load >= cores) {
+        print "Відкладіть тести та збірку."
+        exit 1
+    }
+    if (available < 3000 || load >= 0.7 * cores) print "Запускайте лише один процес."
+}'

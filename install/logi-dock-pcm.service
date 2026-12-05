@@ -1,0 +1,7 @@
+[Unit]
+Description=Keep Logi Dock hardware volume open
+
+[Service]
+Type=oneshot
+LogLevelMax=warning
+ExecStart=%h/.local/bin/logi-dock-pcm.sh

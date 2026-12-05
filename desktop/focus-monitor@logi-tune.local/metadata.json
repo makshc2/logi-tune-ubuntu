@@ -1,0 +1,6 @@
+{
+  "uuid": "focus-monitor@logi-tune.local",
+  "name": "Logitech Panel Focus Monitor",
+  "description": "Reports the active window's monitor to the Logitech side panel.",
+  "shell-version": ["50"]
+}
