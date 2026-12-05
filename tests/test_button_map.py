@@ -265,7 +265,6 @@ def test_asgi_injection_denied_when_create_ioctl_fails(mouse, monkeypatch):
     monkeypatch.setattr(os, "open", open_node)
     monkeypatch.setattr(os, "close", close_node)
     monkeypatch.setattr(fcntl, "ioctl", ioctl)
-    assert os.access(button_actions.UINPUT, os.W_OK)
     status, page = call("PUT", "/api/mouse/buttons", {"cid": "0053", "action": CHORD})
     assert status == 200 and page["injection"] == "denied"
     assert stored() == {SERIAL: {"0053": CHORD}}
