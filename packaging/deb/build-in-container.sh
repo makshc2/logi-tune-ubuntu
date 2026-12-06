@@ -27,6 +27,13 @@ cp desktop/main.py desktop/tray.py "$PKG$APP/desktop/"
 cp -a docs "$PKG$APP/docs"
 cp -a frontend/dist "$PKG$APP/frontend/dist"
 install -m755 install/logi-dock-pcm.sh "$PKG$APP/install/logi-dock-pcm.sh"
+# trim parts of the bundled interpreter the service never uses
+PYHOME=$(echo "$PKG$APP"/python/cpython-3.12*)
+rm -rf "$PYHOME"/lib/python3.12/test "$PYHOME"/lib/python3.12/idlelib "$PYHOME"/lib/python3.12/tkinter \
+    "$PYHOME"/lib/python3.12/turtledemo "$PYHOME"/lib/python3.12/turtle.py "$PYHOME"/lib/python3.12/ensurepip \
+    "$PYHOME"/lib/tcl* "$PYHOME"/lib/tk* "$PYHOME"/lib/libtcl* "$PYHOME"/lib/libtk* "$PYHOME"/lib/itcl* "$PYHOME"/lib/thread* \
+    "$PYHOME"/share "$PYHOME"/bin/idle* "$PYHOME"/bin/pydoc* 
+rm -f "$PYHOME"/lib/python3.12/lib-dynload/_tkinter*
 find "$PKG$APP" -name __pycache__ -path "*/backend/*" -prune -exec rm -rf {} + 2>/dev/null || true
 find "$PKG$APP/backend" -name tests -prune -exec rm -rf {} + 2>/dev/null || true
 "$APP/venv/bin/python" -m compileall -q -d "$APP/backend" "$PKG$APP/backend"
@@ -89,7 +96,7 @@ Architecture: amd64
 Installed-Size: $SIZE
 Maintainer: Logitech Panel maintainers <noreply@users.noreply.github.com>
 Homepage: https://github.com/makshc2/logi-tune-ubuntu
-Depends: python3, python3-gi, gir1.2-gtk-3.0, gir1.2-webkit2-4.1, gir1.2-secret-1, systemd, pipewire-bin, wireplumber, alsa-utils, libgtk-3-bin, xdg-utils, libglib2.0-bin, gstreamer1.0-tools, gstreamer1.0-pipewire, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good
+Depends: libc6, python3, python3-gi, gir1.2-gtk-3.0, gir1.2-webkit2-4.1, gir1.2-secret-1, systemd, pipewire-bin, wireplumber, alsa-utils, libgtk-3-bin, xdg-utils, libglib2.0-bin, gstreamer1.0-tools, gstreamer1.0-pipewire, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good
 Recommends: gir1.2-ayatanaappindicator3-0.1
 Description: Unofficial control panel for Logitech devices (Logi Dock, C920, MX Master 3S, MX Keys S)
  A local panel for Logitech hardware on Ubuntu/GNOME that talks to the devices
