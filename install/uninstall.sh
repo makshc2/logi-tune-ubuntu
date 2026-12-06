@@ -1,10 +1,10 @@
 #!/bin/sh
-# Видалення панелі Logitech для поточного користувача.
-# Використання: install/uninstall.sh [--purge] [--with-udev]
-#   --purge      видалити також налаштування й стан (~/.config|~/.local/state/logi-tune-ubuntu)
-#   --with-udev  видалити udev-правило (потребує sudo)
-# Обхід тихого динаміка Logi Dock (скрипт PCM, таймер, конфіг WirePlumber) видаляється завжди.
-# Каталог із кодом і GNOME Keyring (календар) не чіпаються.
+# Removes the Logitech panel for the current user.
+# Usage: install/uninstall.sh [--purge] [--with-udev]
+#   --purge      also remove settings and state (~/.config|~/.local/state/logi-tune-ubuntu)
+#   --with-udev  remove the udev rule (needs sudo)
+# The quiet-speaker workaround (PCM script, timer, WirePlumber config) is always removed.
+# The code directory and GNOME Keyring entries (calendar) are left untouched.
 set -eu
 
 purge=0 udev=0
@@ -13,7 +13,7 @@ for arg in "$@"; do
         --purge) purge=1 ;;
         --with-udev) udev=1 ;;
         -h|--help) sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
-        *) echo "Невідомий параметр: $arg" >&2; exit 2 ;;
+        *) echo "Unknown option: $arg" >&2; exit 2 ;;
     esac
 done
 
@@ -34,4 +34,4 @@ if [ "$udev" = 1 ]; then
     sudo rm -f /etc/udev/rules.d/70-logi-tune-ubuntu.rules
     sudo udevadm control --reload-rules
 fi
-echo "Видалено."
+echo "Removed."

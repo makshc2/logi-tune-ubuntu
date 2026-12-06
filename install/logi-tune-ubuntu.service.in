@@ -1,5 +1,5 @@
 [Unit]
-Description=Локальна панель пристроїв Logitech
+Description=Local control panel for Logitech devices
 After=pipewire.service wireplumber.service
 
 [Service]

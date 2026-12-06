@@ -22,6 +22,7 @@ First public release.
 - `install/install.sh` and `install/uninstall.sh` (user systemd service, desktop entry, optional udev rules, optional `--dock-fix` for the quiet-speaker workaround).
 - GitHub Actions CI (ruff, pytest, frontend typecheck/tests/build, shell syntax checks).
 - English README; the full reference remains in `README.uk.md`.
+- English installer messages; the desktop entry and systemd unit are localized (English default, Ukrainian translation).
 
 ### Known limitations
 - Verified only on one machine (Ubuntu GNOME Wayland, one hardware set).

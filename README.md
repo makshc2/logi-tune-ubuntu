@@ -26,10 +26,10 @@ Mouse and keyboard writes require the device to be active on this Easy-Switch ho
 Requirements: Ubuntu with systemd, PipeWire/WirePlumber, Python 3.12+, [uv](https://docs.astral.sh/uv/), Node.js 22.12+ with npm (to build the UI), and the system packages `python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1` (plus `gir1.2-ayatanaappindicator3-0.1` for the tray indicator). GStreamer with `pipewiresrc`, `videorate`, `videoconvert`, `jpegenc` and `multipartmux` is needed for the camera preview.
 
 ```sh
-git clone <repository-url> ~/logi-tune-ubuntu
+git clone https://github.com/makshc2/logi-tune-ubuntu.git ~/logi-tune-ubuntu
 cd ~/logi-tune-ubuntu
 install/install.sh --with-udev      # --with-udev uses sudo to install USB access rules
-gtk-launch logi-tune-ubuntu          # or open "Панель Logitech" from the GNOME app menu
+gtk-launch logi-tune-ubuntu          # or open "Logitech Panel" from the GNOME app menu
 ```
 
 `install/install.sh` options: `--no-build` (reuse existing venv/UI), `--with-udev`, `--no-start`, `--dock-fix` (see below). It installs a user systemd service (`logi-tune-ubuntu.service`) and a desktop entry pointing at the checkout, so keep the clone where it is. The path must contain only letters, digits and `._/+-`.

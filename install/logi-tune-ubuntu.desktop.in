@@ -1,7 +1,10 @@
 [Desktop Entry]
-Name=Панель Logitech
-GenericName=Налаштування пристроїв Logitech
-Comment=Керування доком, мишею, клавіатурою та вебкамерою
+Name=Logitech Panel
+Name[uk]=Панель Logitech
+GenericName=Logitech device settings
+GenericName[uk]=Налаштування пристроїв Logitech
+Comment=Manage the dock, mouse, keyboard and webcam
+Comment[uk]=Керування доком, мишею, клавіатурою та вебкамерою
 Type=Application
 Exec=/usr/bin/python3 @APP_DIR@/desktop/main.py
 Icon=preferences-desktop-peripherals
@@ -9,4 +12,5 @@ StartupWMClass=logi-tune-ubuntu
 StartupNotify=true
 Terminal=false
 Categories=Settings;HardwareSettings;
-Keywords=Logi;Tune;Logitech;миша;клавіатура;вебкамера;
+Keywords=Logi;Tune;Logitech;mouse;keyboard;webcam;
+Keywords[uk]=Logi;Tune;Logitech;миша;клавіатура;вебкамера;

@@ -36,7 +36,7 @@
 Для встановлення потрібні Python від 3.12, uv, systemd, системні `python3-gi`, `gir1.2-gtk-3.0` і `gir1.2-webkit2-4.1`. Для збірки інтерфейсу ще Node.js 22.12+ з npm (якщо немає `frontend/dist`). Встановлення залежностей потребує доступу до реєстрів пакетів або локального кешу. Проєкт можна клонувати в будь-який каталог зі «звичайним» шляхом (літери, цифри, `._/+-`): скрипт підставляє його в службу й ярлик.
 
 ```sh
-git clone <адреса-репозиторію> ~/logi-tune-ubuntu
+git clone https://github.com/makshc2/logi-tune-ubuntu.git ~/logi-tune-ubuntu
 cd ~/logi-tune-ubuntu
 install/install.sh --with-udev   # --with-udev потребує sudo й ставить правило доступу до USB
 gtk-launch logi-tune-ubuntu

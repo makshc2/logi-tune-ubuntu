@@ -1,12 +1,12 @@
 #!/bin/sh
-# Встановлення панелі Logitech для поточного користувача.
-# Каталог застосунку — це каталог, з якого клонований репозиторій (шлях підставляється автоматично).
+# Installs the Logitech panel for the current user.
+# The application directory is the checkout this script lives in (its path is substituted automatically).
 #
-# Використання: install/install.sh [--no-build] [--with-udev] [--no-start] [--dock-fix]
-#   --no-build   не збирати Python-середовище й фронтенд (використати наявні)
-#   --with-udev  встановити udev-правило (потребує sudo)
-#   --no-start   не вмикати та не запускати службу
-#   --dock-fix   обхід тихого динаміка Logi Dock: скрипт PCM, таймер і конфіг WirePlumber
+# Usage: install/install.sh [--no-build] [--with-udev] [--no-start] [--dock-fix]
+#   --no-build   do not build the Python environment and frontend (reuse existing ones)
+#   --with-udev  install the udev rule (needs sudo)
+#   --no-start   do not enable or start the service
+#   --dock-fix   quiet Logi Dock speaker workaround: PCM script, timer and WirePlumber config
 set -eu
 
 build=1 udev=0 start=1 dockfix=0
@@ -17,37 +17,37 @@ for arg in "$@"; do
         --no-start) start=0 ;;
         --dock-fix) dockfix=1 ;;
         -h|--help) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
-        *) echo "Невідомий параметр: $arg" >&2; exit 2 ;;
+        *) echo "Unknown option: $arg" >&2; exit 2 ;;
     esac
 done
 
 APP_DIR=$(cd "$(dirname "$0")/.." && pwd -P)
 case "$APP_DIR" in
     *[!A-Za-z0-9._/+-]*)
-        echo "Шлях $APP_DIR містить пробіли чи спеціальні символи. Перенесіть проєкт у простіший каталог." >&2
+        echo "The path $APP_DIR contains spaces or special characters. Move the project to a simpler directory (letters, digits and ._/+- only)." >&2
         exit 1 ;;
 esac
 
-need() { command -v "$1" >/dev/null 2>&1 || { echo "Потрібна програма: $1. $2" >&2; exit 1; }; }
-need systemctl "Потрібен systemd."
-need python3 "Встановіть python3."
-python3 - <<'PY' || { echo "Потрібні python3-gi, gir1.2-gtk-3.0 та gir1.2-webkit2-4.1 (sudo apt install python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1)." >&2; exit 1; }
+need() { command -v "$1" >/dev/null 2>&1 || { echo "Required program: $1. $2" >&2; exit 1; }; }
+need systemctl "systemd is required."
+need python3 "Install python3."
+python3 - <<'PY' || { echo "python3-gi, gir1.2-gtk-3.0 and gir1.2-webkit2-4.1 are required (sudo apt install python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1)." >&2; exit 1; }
 import gi
 gi.require_version("Gtk", "3.0")
 gi.require_version("WebKit2", "4.1")
 PY
 
 if [ "$build" = 1 ]; then
-    need uv "Див. https://docs.astral.sh/uv/."
+    need uv "See https://docs.astral.sh/uv/."
     (cd "$APP_DIR" && uv sync --locked --no-dev)
     if [ ! -f "$APP_DIR/frontend/dist/index.html" ]; then
-        need npm "Потрібен Node.js 22.12+ для збірки інтерфейсу."
+        need npm "Node.js 22.12+ is required to build the UI."
         npm --prefix "$APP_DIR/frontend" ci
         npm --prefix "$APP_DIR/frontend" run build
     fi
 fi
-[ -x "$APP_DIR/.venv/bin/python" ] || { echo "Немає $APP_DIR/.venv. Запустіть без --no-build." >&2; exit 1; }
-[ -f "$APP_DIR/frontend/dist/index.html" ] || { echo "Немає зібраного інтерфейсу frontend/dist. Запустіть без --no-build." >&2; exit 1; }
+[ -x "$APP_DIR/.venv/bin/python" ] || { echo "$APP_DIR/.venv is missing. Run without --no-build." >&2; exit 1; }
+[ -f "$APP_DIR/frontend/dist/index.html" ] || { echo "The built UI frontend/dist is missing. Run without --no-build." >&2; exit 1; }
 
 unit_dir="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
 apps_dir="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
@@ -61,7 +61,7 @@ if [ "$udev" = 1 ]; then
     sudo install -m644 "$APP_DIR/install/70-logi-tune-ubuntu.rules" /etc/udev/rules.d/70-logi-tune-ubuntu.rules
     sudo udevadm control --reload-rules
     sudo udevadm trigger
-    echo "Правило udev встановлено. Перепідключіть пристрої Logitech."
+    echo "udev rule installed. Reconnect your Logitech devices."
 fi
 
 if [ "$dockfix" = 1 ]; then
@@ -75,13 +75,13 @@ fi
 systemctl --user daemon-reload
 if [ "$dockfix" = 1 ] && [ "$start" = 1 ]; then
     systemctl --user enable --now logi-dock-pcm.timer
-    echo "Щоб конфіг WirePlumber набув чинності, перепідключіть дока або виконайте: systemctl --user restart wireplumber"
+    echo "For the WirePlumber config to take effect, reconnect the dock or run: systemctl --user restart wireplumber"
 fi
 if [ "$start" = 1 ]; then
     systemctl --user enable logi-tune-ubuntu.service
     systemctl --user restart logi-tune-ubuntu.service
 fi
 
-echo "Готово. Застосунок: $APP_DIR"
-echo "Запуск: знайдіть «Панель Logitech» у меню застосунків або виконайте gtk-launch logi-tune-ubuntu"
-[ "$udev" = 1 ] || echo "Якщо немає доступу до пристроїв: install/install.sh --no-build --with-udev"
+echo "Done. Application: $APP_DIR"
+echo "Launch: find \"Logitech Panel\" in the application menu or run: gtk-launch logi-tune-ubuntu"
+[ "$udev" = 1 ] || echo "If you have no access to the devices: install/install.sh --no-build --with-udev"
