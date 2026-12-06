@@ -198,7 +198,12 @@ def test_native_keyboard_settings(devices):
         with temporary_keyboard_setting(identity, "backlight", mode):
             assert solaar_keyboard(serial, "backlight")["backlight"] == name
             assert controls("keyboard")["light_level"]["disabled"]
-    assert solaar_keyboard(serial) == before
+    after = solaar_keyboard(serial)
+    if before.get("backlight") != "Manual":
+        # In Automatic/Disabled modes the firmware reports an ambient-driven level, so it is not comparable.
+        before.pop("backlight_level", None)
+        after.pop("backlight_level", None)
+    assert after == before
 
 
 def test_camera_preview_framerate(devices):
