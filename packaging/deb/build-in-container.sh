@@ -44,7 +44,8 @@ find "$PKG$APP/backend" "$PKG$APP/desktop" "$PKG$APP/docs" "$PKG$APP/frontend" -
 install -d "$PKG/usr/lib/systemd/user" "$PKG/usr/share/applications" "$PKG/usr/lib/udev/rules.d" \
     "$PKG/usr/share/wireplumber/wireplumber.conf.d" "$PKG/usr/share/doc/$NAME"
 for unit in logi-tune-ubuntu.service; do
-    sed "s#@APP_DIR@#$APP#g" "install/$unit.in" > "$PKG/usr/lib/systemd/user/$unit"
+    # the repository layout uses @APP_DIR@/.venv, the package ships the environment as $APP/venv
+    sed "s#@APP_DIR@/\.venv#$APP/venv#g; s#@APP_DIR@#$APP#g" "install/$unit.in" > "$PKG/usr/lib/systemd/user/$unit"
 done
 install -m644 install/logi-dock-pcm.timer "$PKG/usr/lib/systemd/user/logi-dock-pcm.timer"
 # the repository's unit points at ~/.local/bin; the package ships the script under $APP
@@ -54,6 +55,10 @@ sed "s#@APP_DIR@#$APP#g" install/logi-tune-ubuntu.desktop.in > "$PKG/usr/share/a
 install -m644 install/70-logi-tune-ubuntu.rules "$PKG/usr/lib/udev/rules.d/70-logi-tune-ubuntu.rules"
 install -m644 install/wireplumber/logi-dock.conf "$PKG/usr/share/wireplumber/wireplumber.conf.d/logi-dock.conf"
 chmod 644 "$PKG"/usr/lib/systemd/user/* "$PKG/usr/share/applications/logi-tune-ubuntu.desktop"
+
+echo "== sanity: unit ExecStart target exists"
+EXEC=$(sed -n 's/^ExecStart=\([^ ]*\) .*/\1/p' "$PKG/usr/lib/systemd/user/logi-tune-ubuntu.service")
+[ -x "$PKG$EXEC" ] || [ -L "$PKG$EXEC" ] || { echo "ExecStart target $EXEC missing from the package" >&2; exit 1; }
 
 echo "== docs"
 install -m644 README.md "$PKG/usr/share/doc/$NAME/README.md"
