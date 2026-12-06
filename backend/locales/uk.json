@@ -58,6 +58,8 @@
   "api.dock.test_sound_done": "Тестовий звук відтворено через док. PCM залишився 99.",
   "api.language.invalid": "Непідтримуване значення мови.",
   "api.panel_only": "Команда доступна лише з локальної панелі.",
+  "api.secret.label.ical_url": "Панель Logitech: адреса iCal Google Календаря",
+  "api.secret.label.refresh_token": "Панель Logitech: токен Google Календаря",
   "api.secret.rejected": "Сховище секретів сеансу відхилило операцію. Розблокуйте GNOME Keyring.",
   "api.secret.unavailable": "Сховище секретів сеансу недоступне.",
   "api.settings.disabled": "Параметр зараз недоступний для зміни.",
@@ -136,7 +138,9 @@
   "device.dock.eq.band.mid": "середні",
   "device.dock.eq.bass_boost": "Підсилення басів",
   "device.dock.eq.custom": "Користувацький",
-  "device.dock.eq.podcast": "Подкаст",
+  "device.dock.eq.movie": "Для кіно/відео",
+  "device.dock.eq.music": "Для музики",
+  "device.dock.eq.podcast": "Для подкасту",
   "device.dock.eq.preset": "Пресет {preset}",
   "device.dock.eq.standard": "Стандартний",
   "device.dock.error.alsa_card": "Картка ALSA Dock недоступна.",
@@ -368,7 +372,5 @@
   "tray.state.error": "помилка читання",
   "tray.state.offline": "від’єднано",
   "tray.state.reading": "зчитування",
-  "tray.title": "Панель Logitech",
-  "api.secret.label.refresh_token": "Панель Logitech: токен Google Календаря",
-  "api.secret.label.ical_url": "Панель Logitech: адреса iCal Google Календаря"
+  "tray.title": "Панель Logitech"
 }

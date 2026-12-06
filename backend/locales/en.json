@@ -58,6 +58,8 @@
   "api.dock.test_sound_done": "The test sound was played through the dock. PCM stayed at 99.",
   "api.language.invalid": "Unsupported language value.",
   "api.panel_only": "This command is only available from the local panel.",
+  "api.secret.label.ical_url": "Logitech panel: Google Calendar iCal URL",
+  "api.secret.label.refresh_token": "Logitech panel: Google Calendar token",
   "api.secret.rejected": "The session secret store rejected the operation. Unlock GNOME Keyring.",
   "api.secret.unavailable": "The session secret store is unavailable.",
   "api.settings.disabled": "This setting cannot be changed right now.",
@@ -136,7 +138,9 @@
   "device.dock.eq.band.mid": "mid",
   "device.dock.eq.bass_boost": "Bass boost",
   "device.dock.eq.custom": "Custom",
-  "device.dock.eq.podcast": "Podcast",
+  "device.dock.eq.movie": "For movies and video",
+  "device.dock.eq.music": "For music",
+  "device.dock.eq.podcast": "For podcasts",
   "device.dock.eq.preset": "Preset {preset}",
   "device.dock.eq.standard": "Standard",
   "device.dock.error.alsa_card": "The ALSA Dock card is unavailable.",
@@ -368,7 +372,5 @@
   "tray.state.error": "read error",
   "tray.state.offline": "disconnected",
   "tray.state.reading": "reading",
-  "tray.title": "Logitech Panel",
-  "api.secret.label.refresh_token": "Logitech panel: Google Calendar token",
-  "api.secret.label.ical_url": "Logitech panel: Google Calendar iCal URL"
+  "tray.title": "Logitech Panel"
 }

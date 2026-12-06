@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from backend import dock_hid, dock_protocol, dock_settings
+from backend import dock_hid, dock_protocol, dock_settings, eq_store
 from backend import dock_protocol as protocol
 from backend.settings import Change, Option, Setting
 
@@ -338,21 +338,102 @@ def test_preset_choice_uses_dock_preset_bands(monkeypatch):
         dock_settings.write_equalizer("usb", eq_controls(), "eq_preset", 99)
 
 
-def test_equalizer_controls_expose_active_custom_only(monkeypatch):
+def read_info_with(monkeypatch, preset, bands):
     monkeypatch.setattr(
         dock_hid,
         "read_info",
-        lambda _: dock_hid.DockInfo("Dock", "S", "1.6.28", protocol.Equalizer(3, (0,) * 5)),
+        lambda _: dock_hid.DockInfo("Dock", "S", "1.6.28", protocol.Equalizer(preset, bands)),
     )
-    controls = dock_settings.equalizer_controls("usb")
-    assert [item.value for item in controls[0].options] == [3, 8, 5]
+    return dock_settings.equalizer_controls("usb")
+
+
+def test_equalizer_controls_always_offer_four_presets(monkeypatch):
+    music, movie, podcast, custom = (
+        protocol.PRESET_MUSIC,
+        protocol.PRESET_MOVIE,
+        protocol.PRESET_PODCAST,
+        protocol.PRESET_CUSTOM,
+    )
+    controls = read_info_with(monkeypatch, 8, (0,) * 5)
+    assert [item.value for item in controls[0].options] == [music, podcast, movie, custom]
     assert [item.key for item in controls[1:]] == [f"eq_band_{n}" for n in range(1, 6)]
-    monkeypatch.setattr(
-        dock_hid,
-        "read_info",
-        lambda _: dock_hid.DockInfo("Dock", "S", "1.6.28", protocol.Equalizer(4, (1,) * 5)),
-    )
-    assert 4 in [item.value for item in dock_settings.equalizer_controls("usb")[0].options]
+    controls = read_info_with(monkeypatch, 3, (0,) * 5)
+    assert [item.value for item in controls[0].options] == [music, podcast, movie, custom, 3]
+    controls = read_info_with(monkeypatch, 4, protocol.SOFTWARE_PRESET_BANDS[music])
+    assert controls[0].value == music
+    controls = read_info_with(monkeypatch, 4, protocol.SOFTWARE_PRESET_BANDS[movie])
+    assert controls[0].value == movie
+    assert read_info_with(monkeypatch, 4, (1, 2, 3, 4, 5))[0].value == custom
+    assert read_info_with(monkeypatch, 8, (0,) * 5)[0].value == podcast
+
+
+def written_to_dock(monkeypatch):
+    written = []
+
+    def fake(usb, preset, bands):
+        written.append((preset, tuple(bands)))
+        return protocol.Equalizer(preset, tuple(bands))
+
+    monkeypatch.setattr(dock_hid, "write_equalizer", fake)
+    return written
+
+
+def test_software_presets_write_custom_with_their_bands(monkeypatch):
+    written = written_to_dock(monkeypatch)
+    for preset in (protocol.PRESET_MUSIC, protocol.PRESET_MOVIE):
+        dock_settings.write_equalizer("usb", eq_controls(8), "eq_preset", preset)
+    dock_settings.write_equalizer("usb", eq_controls(3), "eq_preset", 8)
+    assert written == [
+        (4, protocol.SOFTWARE_PRESET_BANDS[protocol.PRESET_MUSIC]),
+        (4, protocol.SOFTWARE_PRESET_BANDS[protocol.PRESET_MOVIE]),
+        (8, (31, 15, 34, -25, -32)),
+    ]
+
+
+def test_band_edit_is_saved_as_custom_bands(monkeypatch):
+    written = written_to_dock(monkeypatch)
+    dock_settings.write_equalizer("usb", eq_controls(3, (0, 0, 0, 0, 0)), "eq_band_5", 40)
+    assert written == [(4, (0, 0, 0, 0, 40))]
+    assert eq_store.load_custom() == (0, 0, 0, 0, 40)
+
+
+def test_custom_bands_are_restored_after_switching_presets(monkeypatch):
+    written = written_to_dock(monkeypatch)
+    eq_store.save_custom((10, 20, 30, 40, 50))
+    dock_settings.write_equalizer("usb", eq_controls(8), "eq_preset", 8)
+    dock_settings.write_equalizer("usb", eq_controls(8), "eq_preset", 4)
+    assert written[-1] == (4, (10, 20, 30, 40, 50))
+
+
+def test_custom_without_saved_bands_writes_zeros(monkeypatch):
+    written = written_to_dock(monkeypatch)
+    dock_settings.write_equalizer("usb", eq_controls(8), "eq_preset", 4)
+    assert written == [(4, (0, 0, 0, 0, 0))]
+
+
+def test_leaving_custom_saves_current_bands(monkeypatch):
+    written_to_dock(monkeypatch)
+    dock_settings.write_equalizer("usb", eq_controls(4, (7,) * 5), "eq_preset", 8)
+    assert eq_store.load_custom() == (7,) * 5
+
+
+def test_unknown_preset_is_rejected(monkeypatch):
+    written = written_to_dock(monkeypatch)
+    with pytest.raises(ValueError):
+        dock_settings.write_equalizer("usb", eq_controls(), "eq_preset", 99)
+    assert written == []
+
+
+def test_save_failure_does_not_cancel_dock_write(monkeypatch):
+    written = written_to_dock(monkeypatch)
+
+    def broken(bands):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(eq_store, "save_custom", broken)
+    dock_settings.write_equalizer("usb", eq_controls(3, (0,) * 5), "eq_band_1", 9)
+    dock_settings.write_equalizer("usb", eq_controls(4, (7,) * 5), "eq_preset", 8)
+    assert written == [(4, (9, 0, 0, 0, 0)), (8, (7,) * 5)]
 
 
 def test_unavailable_hid_hides_equalizer_instead_of_breaking_audio(monkeypatch):
@@ -408,7 +489,7 @@ def test_hid_fields_expose_name_firmware_serial_and_preset(monkeypatch):
     assert rows["Назва дока"]["key"] == "dock_name"
     assert rows["Назва дока"]["value"] == "Desk"
     assert rows["Прошивка"]["value"] == "1.6.28"
-    assert rows["Еквалайзер"]["value"] == "Подкаст"
+    assert rows["Еквалайзер"]["value"] == "Для подкасту"
 
 
 @pytest.mark.parametrize(

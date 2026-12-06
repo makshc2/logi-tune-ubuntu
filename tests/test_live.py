@@ -245,8 +245,8 @@ def test_dock_equalizer_and_name_roundtrip(devices):
     assert original.serial == usb.joinpath("serial").read_text().strip()
     assert "eq_preset" in controls("dock")
     try:
-        restore("dock", "eq_preset", 3)
-        assert dock_hid.read_info(usb).equalizer.preset == 3
+        restore("dock", "eq_preset", 8)
+        assert dock_hid.read_info(usb).equalizer.preset == 8
         restore("dock", "eq_band_5", 20)
         assert dock_hid.read_info(usb).equalizer == (4, (0, 0, 0, 0, 20))
         rename_dock("Logi Dock Test")

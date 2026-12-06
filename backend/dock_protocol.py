@@ -41,6 +41,15 @@ PRESET_BANDS = {
     PRESET_PODCAST: (-85, 0, 21, 0, 0),
 }
 
+# Програмні пресети: орієнтовні значення на шкалі PRESET_BANDS. Id поза однобайтовим
+# простором дока; у док пишуться як PRESET_CUSTOM із цими смугами.
+PRESET_MUSIC = 256
+PRESET_MOVIE = 257
+SOFTWARE_PRESET_BANDS = {
+    PRESET_MUSIC: (40, 0, 0, 0, 30),
+    PRESET_MOVIE: (80, 0, -20, 0, 40),
+}
+
 TELEPHONY_REPORT = 0x03
 VENDOR_BUTTON_REPORT = 0x04
 VENDOR_BUTTON_PREFIX = bytes((0x02, 0x01))

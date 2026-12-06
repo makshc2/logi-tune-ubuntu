@@ -8,7 +8,7 @@ import time
 import wave
 from pathlib import Path
 
-from . import dock_hid, dock_protocol
+from . import dock_hid, dock_protocol, eq_store
 from .dock import _repair_lock, audio_graph, read_pcm, run
 from .i18n import t
 from .settings import Change, Option, Setting, validate
@@ -18,8 +18,12 @@ log = logging.getLogger(__name__)
 
 EQ_PRESETS = {
     dock_protocol.PRESET_DEFAULT: "device.dock.eq.standard",
-    dock_protocol.PRESET_PODCAST: "device.dock.eq.podcast",
     dock_protocol.PRESET_BASS_BOOST: "device.dock.eq.bass_boost",
+}
+EQ_OPTIONS = {
+    dock_protocol.PRESET_MUSIC: "device.dock.eq.music",
+    dock_protocol.PRESET_PODCAST: "device.dock.eq.podcast",
+    dock_protocol.PRESET_MOVIE: "device.dock.eq.movie",
     dock_protocol.PRESET_CUSTOM: "device.dock.eq.custom",
 }
 EQ_BANDS = (
@@ -125,29 +129,42 @@ def snapshot(usb):
     return card, nodes, controls
 
 
+def selected_preset(equalizer):
+    if equalizer.preset == dock_protocol.PRESET_CUSTOM:
+        for preset, bands in dock_protocol.SOFTWARE_PRESET_BANDS.items():
+            if tuple(equalizer.bands) == bands:
+                return preset
+    return equalizer.preset
+
+
+def save_custom_bands(bands):
+    try:
+        eq_store.save_custom(tuple(bands))
+    except (OSError, ValueError) as error:
+        log.warning("Не вдалося зберегти смуги еквалайзера (%s)", type(error).__name__)
+
+
 def equalizer_controls(usb):
     try:
         equalizer = dock_hid.read_info(usb).equalizer
     except OSError as error:
         log.warning("Еквалайзер дока недоступний (%s)", type(error).__name__)
         return []
-    options = [
-        Option(value=preset, label=t(key))
-        for preset, key in EQ_PRESETS.items()
-        if preset != dock_protocol.PRESET_CUSTOM or equalizer.preset == preset
-    ]
-    if equalizer.preset not in EQ_PRESETS:
-        options.append(
-            Option(
-                value=equalizer.preset, label=t("device.dock.eq.preset", preset=equalizer.preset)
-            )
+    selected = selected_preset(equalizer)
+    options = [Option(value=preset, label=t(key)) for preset, key in EQ_OPTIONS.items()]
+    if selected not in EQ_OPTIONS:
+        label = (
+            t(EQ_PRESETS[selected])
+            if selected in EQ_PRESETS
+            else t("device.dock.eq.preset", preset=selected)
         )
+        options.append(Option(value=selected, label=label))
     controls = [
         Setting(
             key="eq_preset",
             label=t("device.dock.setting.equalizer"),
             kind="choice",
-            value=equalizer.preset,
+            value=selected,
             options=options,
         )
     ]
@@ -170,14 +187,24 @@ def write_equalizer(usb, controls, key, value):
     bands = [item.value for item in controls if item.key.startswith("eq_band_")]
     if len(bands) != dock_protocol.BAND_COUNT:
         raise ValueError(t("device.dock.error.eq_unavailable"))
+    current = next((item.value for item in controls if item.key == "eq_preset"), None)
     if key == "eq_preset":
-        preset = value
-        if preset not in dock_protocol.PRESET_BANDS and preset != dock_protocol.PRESET_CUSTOM:
+        if value in dock_protocol.SOFTWARE_PRESET_BANDS:
+            preset, target = dock_protocol.PRESET_CUSTOM, dock_protocol.SOFTWARE_PRESET_BANDS[value]
+        elif value == dock_protocol.PRESET_CUSTOM:
+            preset = value
+            target = eq_store.load_custom() or (0,) * dock_protocol.BAND_COUNT
+        elif value in dock_protocol.PRESET_BANDS:
+            preset, target = value, tuple(bands)
+        else:
             raise ValueError(t("api.settings.unsupported_value"))
-    else:
-        preset = dock_protocol.PRESET_CUSTOM
-        bands[int(key.removeprefix("eq_band_")) - 1] = value
-    dock_hid.write_equalizer(usb, preset, tuple(bands))
+        if preset != dock_protocol.PRESET_CUSTOM and current == dock_protocol.PRESET_CUSTOM:
+            save_custom_bands(bands)
+        dock_hid.write_equalizer(usb, preset, target)
+        return
+    bands[int(key.removeprefix("eq_band_")) - 1] = value
+    dock_hid.write_equalizer(usb, dock_protocol.PRESET_CUSTOM, tuple(bands))
+    save_custom_bands(bands)
 
 
 def rename(name: str):
