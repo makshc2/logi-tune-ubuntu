@@ -6,6 +6,17 @@
 
 Виберіть пристрій ліворуч. Праворуч з’являться його налаштування. Зміни застосовуються одразу. Після запису панель зчитує фактичне значення. Пункт **Відомості про пристрій** містить серійні номери, можливості прошивки та технічні параметри.
 
+## Скриншоти
+
+<p align="center">
+  <img src="docs/screenshots/dock.png" alt="Logitech Panel: Logi Dock page with speaker and microphone volume and a five-band equalizer" width="230">
+  <img src="docs/screenshots/calendar.png" alt="Logitech Panel: Google Calendar block with meetings and Join buttons" width="230">
+  <img src="docs/screenshots/mouse.png" alt="Logitech Panel: MX Master 3S page with DPI, SmartShift and Easy-Switch hosts" width="230">
+  <img src="docs/screenshots/keyboard.png" alt="Logitech Panel: MX Keys S page with F1-F12 mode and backlight settings" width="230">
+</p>
+
+*Сторінки Logi Dock, календаря, MX Master 3S і MX Keys S (англійський інтерфейс, вигадані дані).*
+
 ## Керування пристроями
 
 | Пристрій | Налаштування |

@@ -6,6 +6,17 @@ Logitech's Logi Tune app has no Linux version. **Logitech Panel** is an unoffici
 
 > **Unofficial.** This project is not affiliated with, endorsed by, or sponsored by Logitech. "Logitech", "Logi", "Logi Tune" and device names are trademarks of their owners and are used only to identify compatible hardware. No Logitech binaries, models or firmware are included.
 
+## Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/dock.png" alt="Logitech Panel: Logi Dock page with speaker and microphone volume and a five-band equalizer" width="230">
+  <img src="docs/screenshots/calendar.png" alt="Logitech Panel: Google Calendar block with meetings and Join buttons" width="230">
+  <img src="docs/screenshots/mouse.png" alt="Logitech Panel: MX Master 3S page with DPI, SmartShift and Easy-Switch hosts" width="230">
+  <img src="docs/screenshots/keyboard.png" alt="Logitech Panel: MX Keys S page with F1-F12 mode and backlight settings" width="230">
+</p>
+
+*Logi Dock, calendar reminders, MX Master 3S and MX Keys S pages. The screenshots use sample data.*
+
 ## Supported devices
 
 | Device | What you can do |
