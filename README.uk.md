@@ -73,14 +73,14 @@ sudo udevadm control --reload-rules
 
 ## Встановлення з .deb (Ubuntu 24.04+, amd64)
 
-Node.js і збірка не потрібні. Завантажте `logi-tune-ubuntu_<версія>_amd64.deb` зі сторінки [Releases](https://github.com/makshc2/logi-tune-ubuntu/releases) і встановіть: `sudo apt install ./logi-tune-ubuntu_0.1.0-1_amd64.deb`. Пакет має власний Python 3.12, службу користувача, ярлик, udev-правило та обхід тихого динаміка. Видалення: `sudo apt remove logi-tune-ubuntu` (налаштування в `~/.local/state/logi-tune-ubuntu` лишаються). Не поєднуйте `.deb` з `install/install.sh`. Збірка: `packaging/deb/build.sh` (потрібен Docker). Правило WirePlumber використовує формат 0.5 (Ubuntu 25.04+), у 0.4 (Ubuntu 24.04) воно ігнорується, а таймер PCM працює.
+Node.js і збірка не потрібні. Завантажте `logi-tune-ubuntu_<версія>_amd64.deb` зі сторінки [Releases](https://github.com/makshc2/logi-tune-ubuntu/releases) і встановіть: `sudo apt install ./logi-tune-ubuntu_0.1.1-1_amd64.deb`. Пакет має власний Python 3.12, службу користувача, ярлик, udev-правило та обхід тихого динаміка. Видалення: `sudo apt remove logi-tune-ubuntu` (налаштування в `~/.local/state/logi-tune-ubuntu` лишаються). Не поєднуйте `.deb` з `install/install.sh`. Збірка: `packaging/deb/build.sh` (потрібен Docker). Правило WirePlumber використовує формат 0.5 (Ubuntu 25.04+), у 0.4 (Ubuntu 24.04) воно ігнорується, а таймер PCM працює.
 
 ## Оновлення
 
 ```sh
 cd ~/logi-tune-ubuntu
 git fetch --tags
-git checkout v0.1.0        # тег зі сторінки Releases, або: git checkout main && git pull
+git checkout v0.1.1        # тег зі сторінки Releases, або: git checkout main && git pull
 install/install.sh
 ```
 

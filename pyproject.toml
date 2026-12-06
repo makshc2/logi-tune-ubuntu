@@ -1,6 +1,6 @@
 [project]
 name = "logi-tune-ubuntu"
-version = "0.1.0"
+version = "0.1.1"
 description = "Локальна панель пристроїв Logitech для Ubuntu"
 requires-python = ">=3.12"
 license = "GPL-3.0-only"

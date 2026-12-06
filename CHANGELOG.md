@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-06
+
 ### Added
 - `.deb` package (`packaging/deb/build.sh`, built in an Ubuntu 24.04 container) with a bundled Python 3.12 runtime; verified on Ubuntu 24.04 and 26.04 (install, upgrade, remove, purge).
 - The PCM repair script is looked up in `~/.local/bin` first, then in the application's `install/` directory.
@@ -35,5 +37,6 @@ First public release (pre-release / beta).
 - The documentation is partly Ukrainian only.
 - RightLight, RightSight, firmware updates, Logitech ID and telemetry are out of scope.
 
-[Unreleased]: https://github.com/makshc2/logi-tune-ubuntu/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/makshc2/logi-tune-ubuntu/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/makshc2/logi-tune-ubuntu/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/makshc2/logi-tune-ubuntu/releases/tag/v0.1.0
