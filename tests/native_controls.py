@@ -47,7 +47,19 @@ def set_control(device, key, value):
             None,
         )
 
-    page = wait_for(lambda: control("button", device))
+    def device_link():
+        # Navigation entries are links named "Kind · Device · Status · ...".
+        return next(
+            (
+                node
+                for node in descendants(app)
+                if node.get_role_name() in {"link", "button"}
+                and device in (node.get_name() or "").split("\n")[0].split(" · ")
+            ),
+            None,
+        )
+
+    page = wait_for(device_link)
     if not page.do_action(0):
         raise RuntimeError(f"Панель не відкрила {device}.")
     if key in {"dpi", "light_level"}:
@@ -61,14 +73,8 @@ def set_control(device, key, value):
         accepted = checked == bool(value) or switch.do_action(0)
     elif key == "backlight":
         label = {255: "Вимкнено", 1: "Автоматично", 3: "Вручну"}[value]
-        box = wait_for(lambda: control("combo box", "Підсвічування"))
-        if not box.do_action(0):
-            raise RuntimeError("Вікно не відкрило меню підсвічування.")
-        item = wait_for(lambda: control("table cell", label))
-        activate = next(
-            i for i in range(item.get_n_actions()) if item.get_action_name(i) == "activate"
-        )
-        accepted = item.do_action(activate)
+        button = wait_for(lambda: control("toggle button", label))
+        accepted = button.do_action(0)
     else:
         raise ValueError(key)
     if not accepted:
