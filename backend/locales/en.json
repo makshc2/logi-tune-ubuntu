@@ -368,5 +368,7 @@
   "tray.state.error": "read error",
   "tray.state.offline": "disconnected",
   "tray.state.reading": "reading",
-  "tray.title": "Logitech Panel"
+  "tray.title": "Logitech Panel",
+  "api.secret.label.refresh_token": "Logitech panel: Google Calendar token",
+  "api.secret.label.ical_url": "Logitech panel: Google Calendar iCal URL"
 }

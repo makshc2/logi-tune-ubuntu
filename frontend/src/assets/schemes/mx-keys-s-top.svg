@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 981 330" role="img" aria-labelledby="t d"><title id="t">MX Keys S, вигляд зверху</title><desc id="d">Схема: 17 програмованих клавіш верхнього ряду.</desc>
-<!-- Власна схематична ілюстрація проєкту; не копія зображень Logitech. Вигляд і розміри наближені. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 981 330" role="img" aria-labelledby="t d"><title id="t" data-i18n="scheme.keyboardTop.title"></title><desc id="d" data-i18n="scheme.keyboardTop.desc"></desc>
+<!-- Original schematic illustration of the project; not a copy of Logitech images. Appearance and proportions are approximate. -->
 <style>
   .body{fill:#e7eee8;stroke:#6f877d;stroke-width:2}
   .shape{fill:#fff;stroke:#9db0a6;stroke-width:1.5}
@@ -13,26 +13,26 @@
 </style>
 <rect class="body" x="4" y="4" width="973" height="282" rx="16"/>
 <rect class="generic" x="14.0" y="14.0" width="60.0" height="39.0" rx="4"/>
-<g id="cid-00C7" class="part" tabindex="0" data-cid="00C7" role="button" aria-label="Зменшення яскравості (F1)"><rect x="81.2" y="14.0" width="39.0" height="39.0" rx="5"/><text class="t" x="100.7" y="36.5">F1</text></g>
-<g id="cid-00C8" class="part" tabindex="0" data-cid="00C8" role="button" aria-label="Збільшення яскравості (F2)"><rect x="123.2" y="14.0" width="39.0" height="39.0" rx="5"/><text class="t" x="142.7" y="36.5">F2</text></g>
-<g id="cid-00E2" class="part" tabindex="0" data-cid="00E2" role="button" aria-label="Зменшення підсвічування (F3)"><rect x="169.4" y="14.0" width="39.0" height="39.0" rx="5"/><text class="t" x="188.9" y="36.5">F3</text></g>
-<g id="cid-00E3" class="part" tabindex="0" data-cid="00E3" role="button" aria-label="Збільшення підсвічування (F4)"><rect x="211.4" y="14.0" width="39.0" height="39.0" rx="5"/><text class="t" x="230.9" y="36.5">F4</text></g>
-<g id="cid-0103" class="part" tabindex="0" data-cid="0103" role="button" aria-label="Диктування (F5)"><rect x="253.4" y="14.0" width="39.0" height="39.0" rx="5"/><text class="t" x="272.9" y="36.5">F5</text></g>
-<g id="cid-0108" class="part" tabindex="0" data-cid="0108" role="button" aria-label="Емодзі (F6)"><rect x="295.4" y="14.0" width="39.0" height="39.0" rx="5"/><text class="t" x="314.9" y="36.5">F6</text></g>
-<g id="cid-011C" class="part" tabindex="0" data-cid="011C" role="button" aria-label="Вимкнення мікрофона (F7)"><rect x="337.4" y="14.0" width="39.0" height="39.0" rx="5"/><text class="t" x="356.9" y="36.5">F7</text></g>
-<g id="cid-00E4" class="part" tabindex="0" data-cid="00E4" role="button" aria-label="Попередня композиція (F8)"><rect x="379.4" y="14.0" width="39.0" height="39.0" rx="5"/><text class="t" x="398.9" y="36.5">F8</text></g>
-<g id="cid-00E5" class="part" tabindex="0" data-cid="00E5" role="button" aria-label="Відтворення / пауза (F9)"><rect x="421.4" y="14.0" width="39.0" height="39.0" rx="5"/><text class="t" x="440.9" y="36.5">F9</text></g>
-<g id="cid-00E6" class="part" tabindex="0" data-cid="00E6" role="button" aria-label="Наступна композиція (F10)"><rect x="463.4" y="14.0" width="39.0" height="39.0" rx="5"/><text class="t" x="482.9" y="36.5">F10</text></g>
-<g id="cid-00E7" class="part" tabindex="0" data-cid="00E7" role="button" aria-label="Вимкнення звуку (F11)"><rect x="505.4" y="14.0" width="39.0" height="39.0" rx="5"/><text class="t" x="524.9" y="36.5">F11</text></g>
-<g id="cid-00E8" class="part" tabindex="0" data-cid="00E8" role="button" aria-label="Тихіше (F12)"><rect x="547.4" y="14.0" width="39.0" height="39.0" rx="5"/><text class="t" x="566.9" y="36.5">F12</text></g>
-<g id="cid-00E9" class="part" tabindex="0" data-cid="00E9" role="button" aria-label="Гучніше (клавіша після F12)"><rect x="589.4" y="14.0" width="39.0" height="39.0" rx="5"/><text class="t" x="608.9" y="36.5">Гуч+</text></g>
+<g id="cid-00C7" class="part" tabindex="0" data-cid="00C7" role="button" data-i18n-aria-label="scheme.part.00C7"><rect x="81.2" y="14.0" width="39.0" height="39.0" rx="5"/><text class="t" x="100.7" y="36.5">F1</text></g>
+<g id="cid-00C8" class="part" tabindex="0" data-cid="00C8" role="button" data-i18n-aria-label="scheme.part.00C8"><rect x="123.2" y="14.0" width="39.0" height="39.0" rx="5"/><text class="t" x="142.7" y="36.5">F2</text></g>
+<g id="cid-00E2" class="part" tabindex="0" data-cid="00E2" role="button" data-i18n-aria-label="scheme.part.00E2"><rect x="169.4" y="14.0" width="39.0" height="39.0" rx="5"/><text class="t" x="188.9" y="36.5">F3</text></g>
+<g id="cid-00E3" class="part" tabindex="0" data-cid="00E3" role="button" data-i18n-aria-label="scheme.part.00E3"><rect x="211.4" y="14.0" width="39.0" height="39.0" rx="5"/><text class="t" x="230.9" y="36.5">F4</text></g>
+<g id="cid-0103" class="part" tabindex="0" data-cid="0103" role="button" data-i18n-aria-label="scheme.part.0103"><rect x="253.4" y="14.0" width="39.0" height="39.0" rx="5"/><text class="t" x="272.9" y="36.5">F5</text></g>
+<g id="cid-0108" class="part" tabindex="0" data-cid="0108" role="button" data-i18n-aria-label="scheme.part.0108"><rect x="295.4" y="14.0" width="39.0" height="39.0" rx="5"/><text class="t" x="314.9" y="36.5">F6</text></g>
+<g id="cid-011C" class="part" tabindex="0" data-cid="011C" role="button" data-i18n-aria-label="scheme.part.011C"><rect x="337.4" y="14.0" width="39.0" height="39.0" rx="5"/><text class="t" x="356.9" y="36.5">F7</text></g>
+<g id="cid-00E4" class="part" tabindex="0" data-cid="00E4" role="button" data-i18n-aria-label="scheme.part.00E4"><rect x="379.4" y="14.0" width="39.0" height="39.0" rx="5"/><text class="t" x="398.9" y="36.5">F8</text></g>
+<g id="cid-00E5" class="part" tabindex="0" data-cid="00E5" role="button" data-i18n-aria-label="scheme.part.00E5"><rect x="421.4" y="14.0" width="39.0" height="39.0" rx="5"/><text class="t" x="440.9" y="36.5">F9</text></g>
+<g id="cid-00E6" class="part" tabindex="0" data-cid="00E6" role="button" data-i18n-aria-label="scheme.part.00E6"><rect x="463.4" y="14.0" width="39.0" height="39.0" rx="5"/><text class="t" x="482.9" y="36.5">F10</text></g>
+<g id="cid-00E7" class="part" tabindex="0" data-cid="00E7" role="button" data-i18n-aria-label="scheme.part.00E7"><rect x="505.4" y="14.0" width="39.0" height="39.0" rx="5"/><text class="t" x="524.9" y="36.5">F11</text></g>
+<g id="cid-00E8" class="part" tabindex="0" data-cid="00E8" role="button" data-i18n-aria-label="scheme.part.00E8"><rect x="547.4" y="14.0" width="39.0" height="39.0" rx="5"/><text class="t" x="566.9" y="36.5">F12</text></g>
+<g id="cid-00E9" class="part" tabindex="0" data-cid="00E9" role="button" data-i18n-aria-label="scheme.part.00E9"><rect x="589.4" y="14.0" width="39.0" height="39.0" rx="5"/><text class="t" data-i18n="scheme.label.volUp" x="608.9" y="36.5"></text></g>
 <rect class="generic" x="652.4" y="14.0" width="39.0" height="39.0" rx="4"/>
 <rect class="generic" x="694.4" y="14.0" width="39.0" height="39.0" rx="4"/>
 <rect class="generic" x="736.4" y="14.0" width="39.0" height="39.0" rx="4"/>
-<g id="cid-000A" class="part" tabindex="0" data-cid="000A" role="button" aria-label="Калькулятор (клавіша над цифровим блоком)"><rect x="799.4" y="14.0" width="39.0" height="39.0" rx="5"/><text class="t" x="818.9" y="36.5">Калк</text></g>
-<g id="cid-010A" class="part" tabindex="0" data-cid="010A" role="button" aria-label="Знімок екрана (клавіша над цифровим блоком)"><rect x="841.4" y="14.0" width="39.0" height="39.0" rx="5"/><text class="t" x="860.9" y="36.5">Знімок</text></g>
-<g id="cid-00EA" class="part" tabindex="0" data-cid="00EA" role="button" aria-label="Контекстне меню (клавіша над цифровим блоком)"><rect x="883.4" y="14.0" width="39.0" height="39.0" rx="5"/><text class="t" x="902.9" y="36.5">Меню</text></g>
-<g id="cid-006F" class="part" tabindex="0" data-cid="006F" role="button" aria-label="Блокування екрана (клавіша над цифровим блоком)"><rect x="925.4" y="14.0" width="39.0" height="39.0" rx="5"/><text class="t" x="944.9" y="36.5">Замок</text></g>
+<g id="cid-000A" class="part" tabindex="0" data-cid="000A" role="button" data-i18n-aria-label="scheme.part.000A"><rect x="799.4" y="14.0" width="39.0" height="39.0" rx="5"/><text class="t" data-i18n="scheme.label.calc" x="818.9" y="36.5"></text></g>
+<g id="cid-010A" class="part" tabindex="0" data-cid="010A" role="button" data-i18n-aria-label="scheme.part.010A"><rect x="841.4" y="14.0" width="39.0" height="39.0" rx="5"/><text class="t" data-i18n="scheme.label.shot" x="860.9" y="36.5"></text></g>
+<g id="cid-00EA" class="part" tabindex="0" data-cid="00EA" role="button" data-i18n-aria-label="scheme.part.00EA"><rect x="883.4" y="14.0" width="39.0" height="39.0" rx="5"/><text class="t" data-i18n="scheme.label.menu" x="902.9" y="36.5"></text></g>
+<g id="cid-006F" class="part" tabindex="0" data-cid="006F" role="button" data-i18n-aria-label="scheme.part.006F"><rect x="925.4" y="14.0" width="39.0" height="39.0" rx="5"/><text class="t" data-i18n="scheme.label.lock" x="944.9" y="36.5"></text></g>
 <rect class="generic" x="14.0" y="62.3" width="39.0" height="39.0" rx="4"/>
 <rect class="generic" x="56.0" y="62.3" width="39.0" height="39.0" rx="4"/>
 <rect class="generic" x="98.0" y="62.3" width="39.0" height="39.0" rx="4"/>
@@ -117,6 +117,6 @@
 <rect class="generic" x="896.0" y="188.3" width="39.0" height="39.0" rx="4"/>
 <rect class="generic" x="812.0" y="230.3" width="81.0" height="39.0" rx="4"/>
 <rect class="generic" x="896.0" y="230.3" width="39.0" height="39.0" rx="4"/>
-<text class="note" x="491" y="304" text-anchor="middle">Схема MX Keys S (повнорозмірна розкладка). Нижні ряди декоративні; позиції верхнього ряду відповідають офіційному виду зверху.</text>
-<text class="note" x="491" y="322" text-anchor="middle">Приглушені клавіші: не налаштовується тут</text>
+<text class="note" data-i18n="scheme.keyboardTop.note1" x="491" y="304" text-anchor="middle"></text>
+<text class="note" data-i18n="scheme.keyboardTop.note2" x="491" y="322" text-anchor="middle"></text>
 </svg>

@@ -337,7 +337,7 @@ def test_secret_store_passes_kind_and_secret_on_stdin(monkeypatch):
     monkeypatch.setattr(secret_store.subprocess, "run", fake_run)
     secret_store.store_ical(URL)
     command, stdin = calls[0]
-    assert command[-2:] == ["store", "ical-url"] and URL not in command and stdin == URL
+    assert command[3:5] == ["store", "ical-url"] and URL not in command and stdin == URL
 
 
 def test_busy_only_feed_is_recognised_and_not_connected(isolated):

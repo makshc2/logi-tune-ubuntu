@@ -2,10 +2,12 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { catalogs, detect, setLanguage, t } from '../src/i18n/index.ts'
+import { localizeScheme } from '../src/scheme-i18n.ts'
 
 const CYRILLIC = /[А-Яа-яІіЇїЄєҐґ]/
 const PLACEHOLDER = /\{(\w+)\}/g
 const MIGRATED_FILES: string[] = [
+  'scheme-i18n.ts',
   'App.vue', 'devices.ts', 'battery.ts', 'calendar.ts', 'CalendarPanel.vue', 'CameraPreview.vue',
   'useButtonAssignments.ts', 'button-draft.ts',
   'action-guide-catalog.ts', 'control-catalog.ts', 'ActionGuide.vue', 'key-names.ts', 'KeyboardMap.vue',
@@ -67,5 +69,35 @@ test('no hardcoded text in migrated files', () => {
       .replace(/\/\*[\s\S]*?\*\//g, '')
       .replace(/(^|[^:])\/\/.*$/gm, '$1')
     assert.doesNotMatch(source, CYRILLIC, file)
+  }
+})
+
+const SCHEMES = ['mx-master-3s-top.svg', 'mx-master-3s-left.svg', 'mx-keys-s-top.svg']
+const scheme = (file: string) => readFileSync(new URL(`../src/assets/schemes/${file}`, import.meta.url), 'utf8')
+
+test('scheme SVG files are language-neutral and every marker has a catalog key', () => {
+  for (const file of SCHEMES) {
+    const svg = scheme(file)
+    assert.doesNotMatch(svg, CYRILLIC, file)
+    const keys = [...svg.matchAll(/data-i18n(?:-aria-label)?="([^"]+)"/g)].map(m => m[1])
+    assert.ok(keys.length > 0, file)
+    for (const key of keys) {
+      assert.ok(key in catalogs.uk && key in catalogs.en, `${file}: ${key}`)
+    }
+  }
+})
+
+test('localizeScheme follows the active language', () => {
+  const svg = scheme('mx-master-3s-left.svg')
+  try {
+    setLanguage('en')
+    const en = localizeScheme(svg)
+    assert.match(en, /data-cid="0056"[^>]*aria-label="Forward \(front side button\)"/)
+    assert.doesNotMatch(en, CYRILLIC)
+    assert.doesNotMatch(en, /data-i18n/)
+    setLanguage('uk')
+    assert.match(localizeScheme(svg), /Вперед/)
+  } finally {
+    setLanguage('uk')
   }
 })

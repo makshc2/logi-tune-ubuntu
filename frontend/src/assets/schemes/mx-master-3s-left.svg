@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 262" role="img" aria-labelledby="t d"><title id="t">MX Master 3S, вигляд зліва</title><desc id="d">Схема: передня й задня бічні кнопки, кнопка жестів під великим пальцем, бічне коліщатко.</desc>
-<!-- Власна схематична ілюстрація проєкту; не копія зображень Logitech. Вигляд і розміри наближені. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 262" role="img" aria-labelledby="t d"><title id="t" data-i18n="scheme.mouseLeft.title"></title><desc id="d" data-i18n="scheme.mouseLeft.desc"></desc>
+<!-- Original schematic illustration of the project; not a copy of Logitech images. Appearance and proportions are approximate. -->
 <style>
   .body{fill:#e7eee8;stroke:#6f877d;stroke-width:2}
   .shape{fill:#fff;stroke:#9db0a6;stroke-width:1.5}
@@ -15,12 +15,12 @@
 <path class="shape" d="M110 160 Q150 196 230 198 L322 186 L326 160 Q250 150 188 130 Z" opacity=".0"/>
 <rect class="metal" x="148" y="76" width="76" height="30" rx="9"/>
 <path d="M170 78v26M186 78v26M202 78v26" stroke="#6f877d" stroke-width="2"/>
-<text class="note" x="186" y="46" text-anchor="middle">бічне коліщатко: не налаштовується тут</text>
-<g id="cid-0056" class="part" tabindex="0" data-cid="0056" role="button" aria-label="Вперед (передня бічна кнопка)"><rect x="140" y="116" width="40" height="22" rx="6"/><text class="t" x="160" y="131">Вперед</text></g>
-<g id="cid-0053" class="part" tabindex="0" data-cid="0053" role="button" aria-label="Назад (задня бічна кнопка)"><rect x="188" y="116" width="40" height="22" rx="6"/><text class="t" x="208" y="131">Назад</text></g>
-<g id="cid-00C3" class="part" tabindex="0" data-cid="00C3" role="button" aria-label="Кнопка жестів (під великим пальцем)"><path d="M128 148 Q132 166 170 172 L270 172 Q290 160 288 148 Z"/><text class="t" x="206" y="164">Жести</text></g>
+<text class="note" data-i18n="scheme.mouseLeft.note1" x="186" y="46" text-anchor="middle"></text>
+<g id="cid-0056" class="part" tabindex="0" data-cid="0056" role="button" data-i18n-aria-label="scheme.part.0056"><rect x="140" y="116" width="40" height="22" rx="6"/><text class="t" data-i18n="scheme.label.forward" x="160" y="131"></text></g>
+<g id="cid-0053" class="part" tabindex="0" data-cid="0053" role="button" data-i18n-aria-label="scheme.part.0053"><rect x="188" y="116" width="40" height="22" rx="6"/><text class="t" data-i18n="scheme.label.back" x="208" y="131"></text></g>
+<g id="cid-00C3" class="part" tabindex="0" data-cid="00C3" role="button" data-i18n-aria-label="scheme.part.00C3"><path d="M128 148 Q132 166 170 172 L270 172 Q290 160 288 148 Z"/><text class="t" data-i18n="scheme.label.gestures" x="206" y="164"></text></g>
 <path d="M300 112 L306 112" stroke="#6f877d" stroke-width="2"/>
-<text class="note" x="30" y="226">Передня частина</text>
-<text class="note" x="330" y="226" text-anchor="end">Задня частина</text>
-<text class="note" x="180" y="250" text-anchor="middle">Вигляд зліва (ракурс для бічних кнопок)</text>
+<text class="note" data-i18n="scheme.mouseLeft.note2" x="30" y="226"></text>
+<text class="note" data-i18n="scheme.mouseLeft.note3" x="330" y="226" text-anchor="end"></text>
+<text class="note" data-i18n="scheme.mouseLeft.note4" x="180" y="250" text-anchor="middle"></text>
 </svg>

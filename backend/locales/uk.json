@@ -368,5 +368,7 @@
   "tray.state.error": "помилка читання",
   "tray.state.offline": "від’єднано",
   "tray.state.reading": "зчитування",
-  "tray.title": "Панель Logitech"
+  "tray.title": "Панель Logitech",
+  "api.secret.label.refresh_token": "Панель Logitech: токен Google Календаря",
+  "api.secret.label.ical_url": "Панель Logitech: адреса iCal Google Календаря"
 }

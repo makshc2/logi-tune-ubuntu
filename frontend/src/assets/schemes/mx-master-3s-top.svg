@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 244 396" role="img" aria-labelledby="t d"><title id="t">MX Master 3S, вигляд зверху</title><desc id="d">Схема: коліщатко (середня кнопка) та кнопка SmartShift за коліщатком.</desc>
-<!-- Власна схематична ілюстрація проєкту; не копія зображень Logitech. Вигляд і розміри наближені. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 244 396" role="img" aria-labelledby="t d"><title id="t" data-i18n="scheme.mouseTop.title"></title><desc id="d" data-i18n="scheme.mouseTop.desc"></desc>
+<!-- Original schematic illustration of the project; not a copy of Logitech images. Appearance and proportions are approximate. -->
 <style>
   .body{fill:#e7eee8;stroke:#6f877d;stroke-width:2}
   .shape{fill:#fff;stroke:#9db0a6;stroke-width:1.5}
@@ -15,10 +15,10 @@
 <path class="shape dim" d="M66 16 L108 16 L108 112 L64 112 Z"/>
 <path class="shape dim" d="M136 16 L184 16 Q198 18 199 34 L200 108 L136 112 Z"/>
 <rect class="metal" x="111" y="36" width="22" height="52" rx="5"/>
-<g id="cid-0052" class="part" tabindex="0" data-cid="0052" role="button" aria-label="Середня кнопка (натискання коліщатка)"><rect x="108" y="30" width="28" height="64" rx="7"/><path d="M114 44h16M114 52h16M114 60h16M114 68h16M114 76h16" stroke="#6f877d" stroke-width="2" pointer-events="none"/></g>
-<g id="cid-00C4" class="part" tabindex="0" data-cid="00C4" role="button" aria-label="SmartShift (кнопка зверху за коліщатком)"><rect x="110" y="124" width="24" height="22" rx="5"/></g>
+<g id="cid-0052" class="part" tabindex="0" data-cid="0052" role="button" data-i18n-aria-label="scheme.part.0052"><rect x="108" y="30" width="28" height="64" rx="7"/><path d="M114 44h16M114 52h16M114 60h16M114 68h16M114 76h16" stroke="#6f877d" stroke-width="2" pointer-events="none"/></g>
+<g id="cid-00C4" class="part" tabindex="0" data-cid="00C4" role="button" data-i18n-aria-label="scheme.part.00C4"><rect x="110" y="124" width="24" height="22" rx="5"/></g>
 <rect class="metal" x="52" y="150" width="8" height="52" rx="3"/>
-<text class="note" x="122" y="356" text-anchor="middle">ліва/права: не налаштовується тут</text>
-<text class="note" x="122" y="372" text-anchor="middle">Вигляд зверху</text>
-<text class="note" x="122" y="388" text-anchor="middle">Бічні кнопки див. на вигляді зліва</text>
+<text class="note" data-i18n="scheme.mouseTop.note1" x="122" y="356" text-anchor="middle"></text>
+<text class="note" data-i18n="scheme.mouseTop.note2" x="122" y="372" text-anchor="middle"></text>
+<text class="note" data-i18n="scheme.mouseTop.note3" x="122" y="388" text-anchor="middle"></text>
 </svg>

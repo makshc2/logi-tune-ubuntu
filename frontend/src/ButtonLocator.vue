@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { t } from './i18n'
+import { localizeScheme } from './scheme-i18n'
 import mouseTop from './assets/schemes/mx-master-3s-top.svg?raw'
 import mouseLeft from './assets/schemes/mx-master-3s-left.svg?raw'
 import keyboardTop from './assets/schemes/mx-keys-s-top.svg?raw'
@@ -12,7 +13,7 @@ const uid = `locator-${props.device}-${props.cid}-${Math.random().toString(36).s
 
 const found = computed(() => {
   const marker = `data-cid="${props.cid}"`
-  const svg = sources.find(source => source.includes(marker))
+  const svg = sources.map(source => localizeScheme(source)).find(source => source.includes(marker))
   const label = svg?.match(new RegExp(`${marker}[^>]*aria-label="([^"]*)"`))?.[1]
   if (!svg || !label) return null
   const markup = svg

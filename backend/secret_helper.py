@@ -11,18 +11,18 @@ SCHEMA = Secret.Schema.new(
     {"kind": Secret.SchemaAttributeType.STRING},
 )
 KINDS = {
-    "refresh-token": ("google-calendar-refresh-token", "Панель Logitech: токен Google Календаря"),
-    "ical-url": ("google-calendar-ical-url", "Панель Logitech: адреса iCal Google Календаря"),
+    "refresh-token": ("google-calendar-refresh-token", "Logitech panel: Google Calendar token"),
+    "ical-url": ("google-calendar-ical-url", "Logitech panel: Google Calendar iCal URL"),
 }
 
 
 def main() -> int:
-    action = sys.argv[1] if len(sys.argv) in (2, 3) else ""
+    action = sys.argv[1] if len(sys.argv) in (2, 3, 4) else ""
     kind = sys.argv[2] if len(sys.argv) == 3 else "refresh-token"
     if kind not in KINDS:
         return 2
     attributes = {"kind": KINDS[kind][0]}
-    label = KINDS[kind][1]
+    label = (sys.argv[3].strip() if len(sys.argv) == 4 else "") or KINDS[kind][1]
     if action == "store":
         secret = sys.stdin.read()
         if not secret:

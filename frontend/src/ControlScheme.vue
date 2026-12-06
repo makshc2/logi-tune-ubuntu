@@ -6,6 +6,7 @@ import mouseLeft from './assets/schemes/mx-master-3s-left.svg?raw'
 import keyboardTop from './assets/schemes/mx-keys-s-top.svg?raw'
 import { explain, located, viewFor } from './control-catalog'
 import { t } from './i18n'
+import { localizeScheme } from './scheme-i18n'
 
 const props = defineProps<{ device: 'mouse' | 'keyboard'; cid: string | null; label: string; pinned: boolean; modal: boolean }>()
 const emit = defineEmits<{ close: []; select: [cid: string] }>()
@@ -17,7 +18,7 @@ const view = ref<'top' | 'left'>('top')
 const cidPattern = /^[0-9A-F]{4}$/
 
 const startView = () => (props.device === 'mouse' && props.cid && viewFor(props.device, props.cid) === 'left' ? 'left' : 'top')
-const markup = computed(() => (props.device === 'keyboard' ? keyboardTop : view.value === 'left' ? mouseLeft : mouseTop))
+const markup = computed(() => localizeScheme(props.device === 'keyboard' ? keyboardTop : view.value === 'left' ? mouseLeft : mouseTop))
 const known = computed(() => !!props.cid && located(props.device, props.cid))
 const title = computed(() => t(props.device === 'mouse' ? 'scheme.title.mouse' : 'scheme.title.keyboard'))
 

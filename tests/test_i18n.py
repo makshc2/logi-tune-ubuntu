@@ -15,6 +15,7 @@ BACKEND = Path(__file__).resolve().parents[1] / "backend"
 CYRILLIC = re.compile("[А-Яа-яІіЇїЄєҐґ]")
 PLACEHOLDER = re.compile(r"\{(\w+)\}")
 MIGRATED_MODULES: list[str] = [
+    "secret_helper",
     "settings",
     "readings",
     "button_actions",
