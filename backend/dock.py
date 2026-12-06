@@ -7,6 +7,7 @@ import threading
 from pathlib import Path
 
 from . import dock_hid
+from .i18n import t
 from .readings import field
 from .usb import attribute, nodes_for, usb_devices
 
@@ -27,25 +28,33 @@ def run(*command: str) -> str:
 def parse_pcm(output: str) -> int:
     match = re.search(r"^\s*[^:\n]+:\s*Playback\s+(\d+)\s+\[\d+%\]", output, re.MULTILINE)
     if not match or not 0 <= int(match[1]) <= 99:
-        raise ValueError("Не вдалося прочитати апаратний PCM.")
+        raise ValueError(t("device.dock.error.pcm_unreadable"))
     return int(match[1])
 
 
 def read_pcm(usb: Path) -> int:
     if not any(attribute(node, "id") == "Dock" for node in nodes_for("sound", usb)):
-        raise ValueError("Картка ALSA Dock недоступна.")
+        raise ValueError(t("device.dock.error.alsa_card"))
     return parse_pcm(run("amixer", "-c", "Dock", "sget", "PCM"))
 
 
 def alsa_fields(usb: Path) -> list:
     pcm = read_pcm(usb)
-    fields = [field("Апаратний PCM", f"{pcm} / 99", "Захист звуку", key="pcm", numeric_value=pcm)]
+    fields = [
+        field(
+            t("device.dock.field.pcm"),
+            f"{pcm} / 99",
+            t("device.dock.group.sound_protection"),
+            key="pcm",
+            numeric_value=pcm,
+        )
+    ]
     if pcm != 99:
         fields.append(
             field(
-                "Попередження",
-                "Відновіть PCM наявним скриптом logi-dock-pcm.sh.",
-                "Захист звуку",
+                t("device.dock.field.warning"),
+                t("device.dock.value.pcm_restore"),
+                t("device.dock.group.sound_protection"),
                 key="warning",
             )
         )
@@ -53,26 +62,39 @@ def alsa_fields(usb: Path) -> list:
         r": Capture (\d+) \[(\d+)%\].*?\[(on|off)\]", run("amixer", "-c", "Dock", "sget", "Headset")
     )
     if capture:
-        state = "увімкнено" if capture[3] == "on" else "вимкнено"
+        state = t("device.dock.state.on" if capture[3] == "on" else "device.dock.state.off")
         fields.append(
-            field("Захоплення ALSA Headset", f"{capture[1]} ({capture[2]} %), {state}", "Мікрофон")
+            field(
+                t("device.dock.field.headset_capture"),
+                t("device.dock.value.capture", level=capture[1], percent=capture[2], state=state),
+                t("device.dock.group.microphone"),
+            )
         )
     return fields
 
 
-EQ_LABELS = {3: "Стандартний", 4: "Користувацький", 5: "Підсилення басів", 8: "Подкаст"}
+EQ_LABEL_KEYS = {
+    3: "device.dock.eq.standard",
+    4: "device.dock.eq.custom",
+    5: "device.dock.eq.bass_boost",
+    8: "device.dock.eq.podcast",
+}
 
 
 def hid_fields(usb: Path) -> list:
     info = dock_hid.read_info(usb)
     return [
-        field("Назва дока", info.name, "Пристрій", key="dock_name"),
-        field("Прошивка", info.firmware, "Пристрій"),
-        field("Серійний номер", info.serial, "Пристрій"),
         field(
-            "Еквалайзер",
-            EQ_LABELS.get(info.equalizer.preset, f"Пресет {info.equalizer.preset}"),
-            "Пристрій",
+            t("device.dock.field.name"), info.name, t("device.dock.group.device"), key="dock_name"
+        ),
+        field(t("device.dock.field.firmware"), info.firmware, t("device.dock.group.device")),
+        field(t("device.dock.field.serial"), info.serial, t("device.dock.group.device")),
+        field(
+            t("device.dock.field.equalizer"),
+            t(EQ_LABEL_KEYS[info.equalizer.preset])
+            if info.equalizer.preset in EQ_LABEL_KEYS
+            else t("device.dock.eq.preset", preset=info.equalizer.preset),
+            t("device.dock.group.device"),
         ),
     ]
 
@@ -91,7 +113,7 @@ def audio_graph(usb: Path):
         None,
     )
     if card is None:
-        raise ValueError("Док підключено, але аудіопристрій PipeWire недоступний.")
+        raise ValueError(t("device.dock.error.pipewire_device"))
     return card, objects
 
 
@@ -99,21 +121,28 @@ def pipewire_fields(usb: Path) -> list:
     card, objects = audio_graph(usb)
     props = card["info"]["props"]
     fields = [
-        field("Профіль", profile["name"], key="profile")
+        field(t("device.dock.field.profile"), profile["name"], key="profile")
         for profile in card["info"]["params"].get("Profile", [])
     ]
     for key, label in (
-        ("api.alsa.soft-mixer", "Програмний мікшер"),
-        ("api.alsa.ignore-dB", "Ігнорування шкали дБ"),
+        ("api.alsa.soft-mixer", t("device.dock.field.soft_mixer")),
+        ("api.alsa.ignore-dB", t("device.dock.field.ignore_db")),
     ):
         enabled = str(props.get(key, "")).lower() == "true"
-        fields.append(field(label, "Увімкнено" if enabled else "Вимкнено", "Захист звуку", key=key))
+        fields.append(
+            field(
+                label,
+                t("device.dock.value.enabled") if enabled else t("device.dock.value.disabled"),
+                t("device.dock.group.sound_protection"),
+                key=key,
+            )
+        )
         if not enabled:
             fields.append(
                 field(
-                    "Попередження",
-                    f"Перевірте правило WirePlumber для {key}.",
-                    "Захист звуку",
+                    t("device.dock.field.warning"),
+                    t("device.dock.value.wireplumber_rule", key=key),
+                    t("device.dock.group.sound_protection"),
                     key="warning",
                 )
             )
@@ -134,16 +163,21 @@ def pipewire_fields(usb: Path) -> list:
         }:
             continue
         sink = node["media.class"] == "Audio/Sink"
-        direction = "виходу" if sink else "входу"
-        group = "Динамік" if sink else "Мікрофон"
+        group = t("device.dock.group.speaker") if sink else t("device.dock.group.microphone")
         role = "sink" if sink else "source"
         name = node["node.name"]
-        fields.append(field("Вихід" if sink else "Вхід", node.get("node.description", name), group))
-        fields.append(field(f"Вузол {direction}", name, group, key=role))
         fields.append(
             field(
-                f"Типовий для {direction}",
-                "Так" if name in defaults else "Ні",
+                t("device.dock.field.output") if sink else t("device.dock.field.input"),
+                node.get("node.description", name),
+                group,
+            )
+        )
+        fields.append(field(t(f"device.dock.field.node_{role}"), name, group, key=role))
+        fields.append(
+            field(
+                t(f"device.dock.field.default_{role}"),
+                t("device.dock.value.yes") if name in defaults else t("device.dock.value.no"),
                 group,
                 key=f"default_{role}",
             )
@@ -155,7 +189,7 @@ def pipewire_fields(usb: Path) -> list:
         if volume:
             fields.append(
                 field(
-                    f"Гучність {direction}",
+                    t(f"device.dock.field.volume_{role}"),
                     f"{float(volume[1]) * 100:.0f} %",
                     group,
                     key=f"volume_{role}",
@@ -163,7 +197,11 @@ def pipewire_fields(usb: Path) -> list:
                 )
             )
             fields.append(
-                field(f"Звук {direction}", "Вимкнено" if volume[2] else "Увімкнено", group)
+                field(
+                    t(f"device.dock.field.sound_{role}"),
+                    t("device.dock.value.disabled" if volume[2] else "device.dock.value.enabled"),
+                    group,
+                )
             )
     return fields
 
@@ -173,23 +211,25 @@ def read_dock() -> dict:
     page = {"name": "Logi Dock", "unavailable": None, "fields": []}
     if not devices:
         page["status"] = "offline"
-        page["unavailable"] = "Док від’єднано."
+        page["unavailable"] = t("device.dock.offline")
         return page
     usb = devices[0]
-    page["fields"].append(field("USB-порт", usb.name))
+    page["fields"].append(field(t("device.field.usb_port"), usb.name))
     try:
         page["fields"].extend(hid_fields(usb))
     except (OSError, ValueError) as error:
         log.warning("Керівний інтерфейс дока недоступний (%s)", type(error).__name__)
         page["fields"].append(
             field(
-                "Керівний інтерфейс", "Недоступний, налаштування еквалайзера вимкнено", "Пристрій"
+                t("device.dock.field.control_interface"),
+                t("device.dock.value.interface_unavailable"),
+                t("device.dock.group.device"),
             )
         )
     errors = []
     for reader, message in (
-        (alsa_fields, "Не вдалося прочитати стан ALSA."),
-        (pipewire_fields, "Не вдалося отримати стан PipeWire."),
+        (alsa_fields, t("device.dock.error.alsa_read")),
+        (pipewire_fields, t("device.dock.error.pipewire_read")),
     ):
         try:
             page["fields"].extend(reader(usb))
@@ -207,22 +247,22 @@ def repair_pcm() -> dict:
     with _repair_lock:
         devices = usb_devices("0acc")
         if not devices:
-            return {**read_dock(), "message": "Док від’єднано."}
+            return {**read_dock(), "message": t("device.dock.offline")}
         error = None
         try:
             if read_pcm(devices[0]) == 99:
-                message = "PCM уже дорівнює 99."
+                message = t("device.dock.repair.already")
             else:
                 run(str(Path.home() / ".local/bin/logi-dock-pcm.sh"))
-                message = "Апаратний PCM відновлено."
+                message = t("device.dock.repair.restored")
         except (OSError, subprocess.SubprocessError, ValueError):
-            error = "Перевірте доступ до ALSA та скрипта ~/.local/bin/logi-dock-pcm.sh."
-            message = "Не вдалося відновити PCM."
+            error = t("device.dock.repair.hint")
+            message = t("device.dock.repair.failed")
         page = read_dock()
         if not error and not any(
             row["key"] == "pcm" and row["numeric_value"] == 99 for row in page["fields"]
         ):
-            message = "Не вдалося підтвердити PCM 99 після перевірки."
+            message = t("device.dock.repair.unconfirmed")
             error = page["unavailable"] or message
         if error:
             page.update(status="error", unavailable=error)

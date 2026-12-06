@@ -63,6 +63,7 @@ a[aria-current=page]:active {
 }
 .brand { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 650; letter-spacing: .01em; }
 .brand::before { content: ""; width: 8px; height: 8px; background: var(--accent); border-radius: 2px; box-shadow: 0 0 0 3px #c9edaa22; }
+.language-picker { display: flex; align-items: center; gap: 8px; margin: 0 8px 0 auto; color: var(--muted); font-size: 12px; }
 .close-panel { width: 32px; height: 32px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font-size: 18px; }
 .open-panel { margin: 12px; align-self: flex-end; }
 .skip { position: absolute; top: -80px; left: 16px; z-index: 4; padding: 12px; background: var(--surface); }

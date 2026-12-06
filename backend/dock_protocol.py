@@ -1,5 +1,7 @@
 from typing import NamedTuple
 
+from .i18n import t
+
 REPORT_ID = 0x01
 FRAME_SIZE = 64
 FRAME_KIND = 0x11
@@ -70,21 +72,21 @@ class Telephony(NamedTuple):
 
 def encode_frame(index: int, function: int, params: bytes = b"") -> bytes:
     if not 0 <= index <= 0xFF or not 0 <= function <= 0x0F:
-        raise DockProtocolError("Некоректний індекс або функція кадру.")
+        raise DockProtocolError(t("device.dock.proto.bad_index"))
     body = bytes((0, index, function << 4 | SOFTWARE_ID)) + params
     frame = bytes((REPORT_ID, FRAME_KIND, len(body))) + body
     if len(frame) > FRAME_SIZE:
-        raise DockProtocolError("Кадр перевищує розмір репорту дока.")
+        raise DockProtocolError(t("device.dock.proto.frame_too_large"))
     return frame.ljust(FRAME_SIZE, b"\0")
 
 
 def decode_frame(data: bytes) -> Frame:
     if len(data) < 6 or data[0] != REPORT_ID or data[1] != FRAME_KIND:
-        raise DockProtocolError("Репорт не є кадром керування дока.")
+        raise DockProtocolError(t("device.dock.proto.not_control"))
     size = data[2]
     body = data[3 : 3 + size]
     if size < 3 or len(body) != size or body[0] != 0:
-        raise DockProtocolError("Пошкоджений кадр керування дока.")
+        raise DockProtocolError(t("device.dock.proto.bad_frame"))
     return Frame(body[1], body[2] >> 4, body[2] & 0x0F, bytes(body[3:]))
 
 
@@ -98,18 +100,18 @@ def encode_feature_lookup(feature: int) -> bytes:
 
 def decode_feature_index(params: bytes) -> int:
     if len(params) < 3 or params[0] == 0:
-        raise DockProtocolError("Док не підтримує запитану функцію.")
+        raise DockProtocolError(t("device.dock.proto.unsupported"))
     return params[0]
 
 
 def decode_text(params: bytes, offset: int = 0) -> str:
     if len(params) <= offset or len(params) < offset + 1 + params[offset]:
-        raise DockProtocolError("Пошкоджений текстовий параметр дока.")
+        raise DockProtocolError(t("device.dock.proto.bad_text"))
     raw = params[offset + 1 : offset + 1 + params[offset]]
     try:
         return raw.decode("ascii")
     except UnicodeDecodeError as error:
-        raise DockProtocolError("Док повернув неочікувані символи.") from error
+        raise DockProtocolError(t("device.dock.proto.bad_chars")) from error
 
 
 def decode_serial(params: bytes) -> str:
@@ -118,7 +120,7 @@ def decode_serial(params: bytes) -> str:
 
 def decode_firmware(params: bytes) -> str:
     if len(params) < 4:
-        raise DockProtocolError("Пошкоджена версія прошивки дока.")
+        raise DockProtocolError(t("device.dock.proto.bad_firmware"))
     return f"{params[0]}.{params[1]}.{int.from_bytes(params[2:4], 'big')}"
 
 
@@ -128,12 +130,10 @@ def decode_name(params: bytes) -> str:
 
 def validate_name(name: str) -> bytes:
     if not name or not name.isascii() or not name.isprintable() or name != name.strip():
-        raise DockProtocolError(
-            "Назва має містити лише друковані символи ASCII без крайніх пробілів."
-        )
+        raise DockProtocolError(t("device.dock.proto.name_invalid"))
     raw = name.encode("ascii")
     if len(raw) > NAME_MAX_BYTES:
-        raise DockProtocolError(f"Назва не може перевищувати {NAME_MAX_BYTES} символів.")
+        raise DockProtocolError(t("device.dock.proto.name_too_long", max=NAME_MAX_BYTES))
     return raw
 
 
@@ -144,19 +144,19 @@ def encode_name_write(index: int, name: str) -> bytes:
 
 def decode_equalizer(params: bytes) -> Equalizer:
     if len(params) < 1 + BAND_COUNT:
-        raise DockProtocolError("Пошкоджений стан еквалайзера дока.")
+        raise DockProtocolError(t("device.dock.proto.bad_eq"))
     bands = tuple(value - 256 if value > 127 else value for value in params[1 : 1 + BAND_COUNT])
     return Equalizer(params[0], bands)
 
 
 def validate_equalizer(preset: int, bands: tuple[int, ...]) -> Equalizer:
     if len(bands) != BAND_COUNT or any(not BAND_MIN <= value <= BAND_MAX for value in bands):
-        raise DockProtocolError("Значення смуг еквалайзера поза допустимим діапазоном.")
+        raise DockProtocolError(t("device.dock.proto.eq_range"))
     if preset == PRESET_CUSTOM:
         return Equalizer(preset, tuple(bands))
     if preset in PRESET_BANDS:
         return Equalizer(preset, PRESET_BANDS[preset])
-    raise DockProtocolError("Невідомий пресет еквалайзера.")
+    raise DockProtocolError(t("device.dock.proto.unknown_preset"))
 
 
 def encode_equalizer_write(index: int, preset: int, bands: tuple[int, ...]) -> bytes:
@@ -184,14 +184,14 @@ def is_call_press(data: bytes, index: int) -> bool:
 
 def decode_telephony(data: bytes) -> Telephony:
     if len(data) < 2 or data[0] != TELEPHONY_REPORT:
-        raise DockProtocolError("Репорт не є станом телефонії дока.")
+        raise DockProtocolError(t("device.dock.proto.not_telephony"))
     return Telephony(bool(data[1] & 0x01), bool(data[1] & 0x04), bool(data[1] & 0x08))
 
 
 def decode_vendor_button(data: bytes) -> str:
     if len(data) < 4 or data[0] != VENDOR_BUTTON_REPORT or data[1:3] != VENDOR_BUTTON_PREFIX:
-        raise DockProtocolError("Репорт не є подією кнопки дока.")
+        raise DockProtocolError(t("device.dock.proto.not_button"))
     try:
         return VENDOR_BUTTONS[data[3]]
     except KeyError as error:
-        raise DockProtocolError("Невідомий код події кнопки дока.") from error
+        raise DockProtocolError(t("device.dock.proto.unknown_button")) from error

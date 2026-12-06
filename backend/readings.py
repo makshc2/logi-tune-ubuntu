@@ -1,5 +1,7 @@
 from typing import Literal, TypedDict
 
+from .i18n import t
+
 Status = Literal["ready", "offline", "busy", "denied", "error", "reading"]
 
 
@@ -14,7 +16,7 @@ class Reading(TypedDict):
 def field(
     label: str,
     value: object,
-    group: str = "Підключення",
+    group: str | None = None,
     *,
     key: str | None = None,
     numeric_value: float | None = None,
@@ -24,7 +26,7 @@ def field(
     return {
         "label": label,
         "value": str(value),
-        "group": group,
+        "group": group if group is not None else t("device.group.connection"),
         "key": key,
         "numeric_value": numeric_value,
     }

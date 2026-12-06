@@ -5,6 +5,7 @@ import mouseTop from './assets/schemes/mx-master-3s-top.svg?raw'
 import mouseLeft from './assets/schemes/mx-master-3s-left.svg?raw'
 import keyboardTop from './assets/schemes/mx-keys-s-top.svg?raw'
 import { explain, located, viewFor } from './control-catalog'
+import { t } from './i18n'
 
 const props = defineProps<{ device: 'mouse' | 'keyboard'; cid: string | null; label: string; pinned: boolean; modal: boolean }>()
 const emit = defineEmits<{ close: []; select: [cid: string] }>()
@@ -18,7 +19,7 @@ const cidPattern = /^[0-9A-F]{4}$/
 const startView = () => (props.device === 'mouse' && props.cid && viewFor(props.device, props.cid) === 'left' ? 'left' : 'top')
 const markup = computed(() => (props.device === 'keyboard' ? keyboardTop : view.value === 'left' ? mouseLeft : mouseTop))
 const known = computed(() => !!props.cid && located(props.device, props.cid))
-const title = computed(() => (props.device === 'mouse' ? 'Схема MX Master 3S' : 'Схема MX Keys S'))
+const title = computed(() => t(props.device === 'mouse' ? 'scheme.title.mouse' : 'scheme.title.keyboard'))
 
 // Після кожної вставки SVG: виділити лише відомий CID поточного вигляду.
 function highlight() {
@@ -128,16 +129,16 @@ onBeforeUnmount(() => {
     <div class="scheme-head">
       <strong>{{ title }}</strong>
       <button v-if="pinned" ref="closeButton" class="refresh scheme-close" type="button" @click="emit('close')">
-        <X :size="16" /> Закрити
+        <X :size="16" /> {{ t('scheme.close') }}
       </button>
     </div>
-    <div v-if="device === 'mouse'" class="scheme-views" role="tablist" aria-label="Ракурс схеми">
+    <div v-if="device === 'mouse'" class="scheme-views" role="tablist" :aria-label="t('scheme.views')">
       <button id="scheme-tab-top" type="button" role="tab" :aria-selected="view === 'top'"
         :tabindex="view === 'top' ? 0 : -1" aria-controls="scheme-figure" @click="view = 'top'"
-        @keydown="tabKeydown">Зверху</button>
+        @keydown="tabKeydown">{{ t('scheme.top') }}</button>
       <button id="scheme-tab-left" type="button" role="tab" :aria-selected="view === 'left'"
         :tabindex="view === 'left' ? 0 : -1" aria-controls="scheme-figure" @click="view = 'left'"
-        @keydown="tabKeydown">Зліва</button>
+        @keydown="tabKeydown">{{ t('scheme.left') }}</button>
     </div>
     <div id="scheme-figure" ref="figure" class="scheme-figure"
       :role="device === 'mouse' ? 'tabpanel' : undefined"

@@ -7,29 +7,33 @@ import ButtonsPanel from './ButtonsPanel.vue'
 import CameraPreview from './CameraPreview.vue'
 import { batteryReading } from './battery'
 import panelIcons from './assets/panel-icons.svg?url&no-inline'
+import UiSelect from './UiSelect.vue'
 import { useDevices } from './devices'
+import { language, loadLanguage, preference, savePreference, t } from './i18n'
+import type { Preference } from './i18n'
 import type { Device, DeviceId, Reading } from './devices'
 
 const inventory = useDevices()
 const order = ['mouse', 'keyboard', 'dock', 'camera'] as const
 const catalog = {
-  mouse: { type: 'Миша', name: 'MX Master 3S' },
-  keyboard: { type: 'Клавіатура', name: 'MX Keys S' },
-  dock: { type: 'Док', name: 'Logi Dock' },
-  camera: { type: 'Камера', name: 'C920 PRO' }
+  mouse: { type: () => t('app.type.mouse'), name: 'MX Master 3S' },
+  keyboard: { type: () => t('app.type.keyboard'), name: 'MX Keys S' },
+  dock: { type: () => t('app.type.dock'), name: 'Logi Dock' },
+  camera: { type: () => t('app.type.camera'), name: 'C920 PRO' }
 }
-const statuses = {
-  ready: 'Підключено', offline: 'Від’єднано', busy: 'Зайнято',
-  denied: 'Немає доступу', error: 'Недоступно', reading: 'Зчитування…'
-}
+const statusKeys = {
+  ready: 'app.status.ready', offline: 'app.status.offline', busy: 'app.status.busy',
+  denied: 'app.status.denied', error: 'app.status.error', reading: 'app.status.reading'
+} as const
+const statuses = (key: keyof typeof statusKeys) => t(statusKeys[key])
 const hash = ref(window.location.hash.slice(1))
 const guide = computed(() => hash.value.split('?')[0] === 'action-guide')
 const buttons = computed(() => hash.value === 'mouse/buttons' || hash.value === 'keyboard/buttons')
 const inputDevice = (id: DeviceId | undefined): id is 'mouse' | 'keyboard' => id === 'mouse' || id === 'keyboard'
 const chips = computed(() => order.map(id => {
   const device = inventory.devices.find(item => item.id === id)
-  const status = inventory.error ? 'Зв’язок втрачено' : device ? statuses[device.status]
-    : inventory.loading && !inventory.updated ? statuses.reading : 'Пристрій відсутній'
+  const status = inventory.error ? t('app.status.lost') : device ? statuses(device.status)
+    : inventory.loading && !inventory.updated ? statuses('reading') : t('app.status.absent')
   return {
     id,
     device,
@@ -45,8 +49,8 @@ const selected = computed(() => {
     ?? chips.value.find(chip => chip.device && chip.device.status !== 'offline')
 })
 const ready = computed(() => !inventory.error && selected.value?.device?.status === 'ready')
-const clock = new Intl.DateTimeFormat('uk-UA', { hour: '2-digit', minute: '2-digit' })
-const timestamp = computed(() => inventory.updated && clock.format(inventory.updated))
+const clock = computed(() => new Intl.DateTimeFormat(language.value === 'uk' ? 'uk-UA' : 'en-GB', { hour: '2-digit', minute: '2-digit' }))
+const timestamp = computed(() => inventory.updated && clock.value.format(inventory.updated))
 const hosts = computed(() => inputDevice(selected.value?.id)
   ? selected.value?.device?.fields.filter(field => field.group === 'Easy-Switch' || field.key === 'current_host') ?? []
   : [])
@@ -68,7 +72,7 @@ const titleStatus = computed(() => {
   return [
     selected.value?.status,
     !inventory.error && detail,
-    !inventory.error && timestamp.value && 'оновлено ' + timestamp.value
+    !inventory.error && timestamp.value && t('app.updated', { time: timestamp.value })
   ].filter(Boolean).join(' · ')
 })
 
@@ -80,11 +84,13 @@ const nativeVisible = ref(true)
 const schemeModal = ref(false)
 const repairing = ref(false)
 const repairMessage = ref('')
+const languageError = ref('')
+const languageOptions = computed(() => (['auto', 'uk', 'en'] as const).map(value => ({ value, label: t('language.' + value) })))
 const controller = new AbortController()
 let timer: number | undefined
 
 function defaultName(chip: { id: DeviceId; name: string }) {
-  return catalog[chip.id].type + ' · ' + chip.name
+  return catalog[chip.id].type() + ' · ' + chip.name
 }
 
 function batteryLabel(chip: typeof chips.value[number]) {
@@ -113,13 +119,23 @@ async function refresh() {
   timer = window.setTimeout(refresh, pending ? 1200 : 8000)
 }
 
+async function changeLanguage(value: string | number) {
+  languageError.value = ''
+  try {
+    await savePreference(value as Preference)
+    await refresh()
+  } catch {
+    languageError.value = t('language.saveFailed')
+  }
+}
+
 async function repair() {
   if (repairing.value || pcm.value?.numeric_value == null || pcm.value.numeric_value === 99) return
   repairing.value = true
   try {
     repairMessage.value = await inventory.repairPcm(controller.signal)
   } catch {
-    repairMessage.value = 'Служба не підтвердила відновлення PCM.'
+    repairMessage.value = t('app.pcm.repairFailed')
   } finally {
     repairing.value = false
     void refresh()
@@ -167,6 +183,7 @@ function escape(event: KeyboardEvent) {
 
 watch(hash, () => { repairMessage.value = '' })
 onMounted(() => {
+  void loadLanguage()
   void refresh()
   window.addEventListener('hashchange', getHash)
   window.addEventListener('keydown', escape)
@@ -185,22 +202,28 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="logi-panel">
-    <button v-if="!browserPanel" ref="openButton" class="refresh open-panel" type="button" @click="showPanel">Показати панель</button>
+    <button v-if="!browserPanel" ref="openButton" class="refresh open-panel" type="button" @click="showPanel">{{ t('app.showPanel') }}</button>
     <template v-else>
       <div class="panel-navigation" :inert="schemeModal">
-        <a class="skip" href="#content" @click.prevent="viewport?.focus()">До вмісту</a>
+        <a class="skip" href="#content" @click.prevent="viewport?.focus()">{{ t('app.skip') }}</a>
         <header class="app-header">
-          <span class="brand">Панель Logitech</span>
-          <button ref="closeButton" class="close-panel" type="button" aria-label="Закрити" @click="closePanel">×</button>
+          <span class="brand">{{ t('app.brand') }}</span>
+          <div class="language-picker">
+            <span id="language-label">{{ t('language.label') }}</span>
+            <UiSelect id="language-select" :model-value="preference" :options="languageOptions"
+              labelledby="language-label" @change="changeLanguage" />
+          </div>
+          <button ref="closeButton" class="close-panel" type="button" :aria-label="t('app.close')" @click="closePanel">×</button>
         </header>
-        <nav aria-label="Пристрої та довідник">
+        <div v-if="languageError" class="notice" role="alert">{{ languageError }}</div>
+        <nav :aria-label="t('app.nav.label')">
           <div class="device-grid">
             <a v-for="chip in chips" :key="chip.id" :href="'#' + chip.id"
               class="device-chip" :data-state="!inventory.error && chip.device?.status"
               :aria-current="!guide && selected?.id === chip.id ? 'page' : undefined"
               :aria-label="[defaultName(chip), chip.status, chip.battery && batteryLabel(chip) !== chip.status && batteryLabel(chip)].filter(Boolean).join(' · ')">
               <svg class="nav-icon" aria-hidden="true"><use :href="panelIcons + '#ico-' + chip.id" /></svg>
-              <span class="device-copy"><strong>{{ catalog[chip.id].type }}</strong><small>{{ chip.name }}</small></span>
+              <span class="device-copy"><strong>{{ catalog[chip.id].type() }}</strong><small>{{ chip.name }}</small></span>
               <span v-if="chip.battery" class="chip-meter" :data-tone="chip.battery.tone" aria-hidden="true">
                 <span>{{ chip.battery.percent === null ? '—' : chip.battery.percent + '%' }}</span>
                 <svg class="mini-battery" viewBox="0 0 26 12">
@@ -214,7 +237,7 @@ onBeforeUnmount(() => {
             </a>
           </div>
           <a class="guide-link" href="#action-guide" :aria-current="guide ? 'page' : undefined">
-            <svg class="nav-icon" aria-hidden="true"><use :href="panelIcons + '#ico-book'" /></svg> Довідник дій
+            <svg class="nav-icon" aria-hidden="true"><use :href="panelIcons + '#ico-book'" /></svg> {{ t('app.nav.guide') }}
           </a>
         </nav>
       </div>
@@ -222,7 +245,7 @@ onBeforeUnmount(() => {
       <div class="panel-body">
         <main id="content" ref="viewport" class="panel-scroll" tabindex="-1" :inert="schemeModal">
           <div v-if="inventory.error" class="notice" role="alert">{{ inventory.error }}
-            <button class="refresh" type="button" :disabled="inventory.loading" @click="refresh">Спробувати ще</button>
+            <button class="refresh" type="button" :disabled="inventory.loading" @click="refresh">{{ t('app.retry') }}</button>
           </div>
 
           <ActionGuide v-if="guide" :key="hash" :query="hash.slice('action-guide'.length)" />
@@ -238,7 +261,7 @@ onBeforeUnmount(() => {
                 <h1>{{ selected.name }}</h1>
                 <div class="device-status">
                   <span>{{ titleStatus }}</span>
-                  <button class="icon-refresh" type="button" aria-label="Оновити" :aria-busy="inventory.loading"
+                  <button class="icon-refresh" type="button" :aria-label="t('app.refresh')" :aria-busy="inventory.loading"
                     :disabled="inventory.loading" @click="refresh">
                     <RefreshCw :size="14" :class="{ spin: inventory.loading }" aria-hidden="true" />
                   </button>
@@ -256,17 +279,17 @@ onBeforeUnmount(() => {
                 :dock-name="selected.device?.fields.find(field => field.key === 'dock_name')?.value" @changed="refresh">
                 <template v-if="pcm" #pcm>
                   <div class="setting-row pcm-row">
-                    <span>Апаратний PCM</span>
+                    <span>{{ t('app.pcm.label') }}</span>
                     <strong class="value">{{ pcm.value }}</strong>
                     <button v-if="pcm.numeric_value != null && pcm.numeric_value !== 99"
-                      class="refresh" type="button" :disabled="repairing" @click="repair">Відновити PCM</button>
-                    <span v-if="repairing || repairMessage" class="row-status" role="status">{{ repairing ? 'Застосування…' : repairMessage }}</span>
+                      class="refresh" type="button" :disabled="repairing" @click="repair">{{ t('app.pcm.repair') }}</button>
+                    <span v-if="repairing || repairMessage" class="row-status" role="status">{{ repairing ? t('app.applying') : repairMessage }}</span>
                   </div>
                 </template>
               </SettingsPanel>
             </template>
-            <div v-else-if="selected.status === statuses.reading" class="panel skeletons" role="status">
-              <span class="sr-only">Зчитування пристрою…</span>
+            <div v-else-if="selected.status === statuses('reading')" class="panel skeletons" role="status">
+              <span class="sr-only">{{ t('app.reading') }}</span>
               <div v-for="n in 4" :key="n" class="skeleton"></div>
             </div>
             <template v-if="inputDevice(selected.id)">
@@ -274,16 +297,16 @@ onBeforeUnmount(() => {
                 <h2 class="section-title">Easy-Switch</h2>
                 <ul class="panel hosts">
                   <li v-for="host in hosts" :key="host.label" class="host-row">
-                    {{ hostName(host) }} <span :class="{ current: host.key === 'current_host' }">{{ host.key === 'current_host' ? 'поточний' : 'лише перегляд' }}</span>
+                    {{ hostName(host) }} <span :class="{ current: host.key === 'current_host' }">{{ host.key === 'current_host' ? t('app.host.current') : t('app.host.viewOnly') }}</span>
                   </li>
                 </ul>
               </template>
-              <a class="peek" :href="'#' + selected.id + '/buttons'"><strong>Кнопки</strong>
-                <span>{{ selected.id === 'mouse' ? 'Схема й призначення' : 'Призначення клавіш' }}</span>
+              <a class="peek" :href="'#' + selected.id + '/buttons'"><strong>{{ t('app.buttons.title') }}</strong>
+                <span>{{ selected.id === 'mouse' ? t('app.buttons.mouse') : t('app.buttons.keyboard') }}</span>
               </a>
             </template>
             <details v-if="details.size" class="diagnostics">
-              <summary>Відомості про пристрій</summary>
+              <summary>{{ t('app.details') }}</summary>
               <section v-for="[group, fields] in details" :key="group" class="panel">
                 <h2>{{ group }}</h2>
                 <dl class="readings">
@@ -294,27 +317,27 @@ onBeforeUnmount(() => {
               </section>
             </details>
             <details v-if="selected.id === 'dock'" class="diagnostics dock-capabilities">
-              <summary>Що ще не підтримано</summary>
+              <summary>{{ t('app.dock.unsupported') }}</summary>
               <div class="panel">
-                <p>Назву, еквалайзер, прошивку та серійний номер дока панель читає й змінює через HID. Решта функцій Logi Tune не підтверджена записом.</p>
+                <p>{{ t('app.dock.intro') }}</p>
                 <ul>
-                  <li>Підсвічування ambient light відсутнє у сторінці дока в Logi Tune 3.15.96.</li>
-                  <li>Події кнопок Call, Video та Mute розібрано частково й не використовуються.</li>
-                  <li>Рівень мікрофона та динаміка керуються стандартним USB Audio.</li>
+                  <li>{{ t('app.dock.ambient') }}</li>
+                  <li>{{ t('app.dock.buttons') }}</li>
+                  <li>{{ t('app.dock.audio') }}</li>
                 </ul>
-                <a href="/docs/dock-protocol.md">Опис протоколу дока</a>
+                <a href="/docs/dock-protocol.md">{{ t('app.dock.protocol') }}</a>
               </div>
             </details>
           </template>
 
           <section v-else class="panel empty" role="status">
             <Unplug :size="24" aria-hidden="true" />
-            <h2>{{ inventory.error ? 'Служба недоступна' : inventory.loading ? 'Зчитування пристроїв…' : 'Пристроїв не знайдено' }}</h2>
+            <h2>{{ inventory.error ? t('app.empty.unavailable') : inventory.loading ? t('app.empty.loading') : t('app.empty.none') }}</h2>
             <div v-if="inventory.loading" class="skeletons" aria-hidden="true">
               <div v-for="n in 4" :key="n" class="skeleton"></div>
             </div>
-            <p v-if="!inventory.error && !inventory.loading">Підключіть пристрій Logitech або його приймач Bolt і оновіть список.</p>
-            <button class="refresh" type="button" :aria-busy="inventory.loading" :disabled="inventory.loading" @click="refresh">Оновити</button>
+            <p v-if="!inventory.error && !inventory.loading">{{ t('app.empty.hint') }}</p>
+            <button class="refresh" type="button" :aria-busy="inventory.loading" :disabled="inventory.loading" @click="refresh">{{ t('app.refresh') }}</button>
           </section>
         </main>
         <div id="scheme-layer" class="scheme-layer"></div>

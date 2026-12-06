@@ -4,6 +4,9 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+- English localization of the panel, tray, GUI window and service messages; language selector in the panel (`GET`/`PUT /api/language`), default from the system locale.
+
 ## [0.1.0] - Unreleased
 
 First public release.

@@ -20,6 +20,13 @@ gi.require_version("Gdk", "3.0")
 gi.require_version("WebKit2", "4.1")
 from gi.repository import Gdk, Gio, GLib, Gtk, WebKit2
 
+ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from backend import i18n
+from backend.i18n import t
+
 if __package__:
     from .tray import Tray, TrayPresence
 else:
@@ -48,20 +55,39 @@ class Panel(Gtk.Application):
             self.hold, self.release, self.exit_panel, lambda: self.visible
         )
         self.quitting = False
+        self.message_key = None
 
     def do_activate(self):
         if not self.window:
+            i18n.set_language_override(i18n.resolve("auto"))
             self.create_window()
             self.tray = Tray.create(
-                self.toggle_panel, self.exit_panel, self.tray_presence.update, self.show_panel
+                self.toggle_panel,
+                self.exit_panel,
+                self.tray_presence.update,
+                self.show_panel,
+                language_changed=self.refresh_language,
             )
             self.show_panel()
             self.start()
         else:
             self.show_panel()
 
+    def show_message(self, key):
+        self.message_key = key
+        self.message.set_text(t(key))
+
+    def refresh_language(self, lang=None):
+        if not self.window:
+            return
+        self.window.set_title(t("desktop.window.title"))
+        self.retry_button.set_label(t("desktop.retry"))
+        GLib.set_application_name(t("desktop.app_name"))
+        if self.message_key:
+            self.message.set_text(t(self.message_key))
+
     def create_window(self):
-        self.window = Gtk.ApplicationWindow(application=self, title="Панель Logitech")
+        self.window = Gtk.ApplicationWindow(application=self, title=t("desktop.window.title"))
         self.pending_position = None
         self.window.connect("configure-event", self.finish_position)
         self.window.set_decorated(False)
@@ -84,10 +110,10 @@ class Panel(Gtk.Application):
         self.message.set_line_wrap(True)
         self.message.set_max_width_chars(32)
         self.message.set_justify(Gtk.Justification.CENTER)
-        button = Gtk.Button.new_with_label("Повторити підключення")
-        button.connect("clicked", lambda *_: self.start())
+        self.retry_button = Gtk.Button.new_with_label(t("desktop.retry"))
+        self.retry_button.connect("clicked", lambda *_: self.start())
         panel.pack_start(self.message, False, False, 0)
-        panel.pack_start(button, False, False, 0)
+        panel.pack_start(self.retry_button, False, False, 0)
         manager = WebKit2.UserContentManager()
         manager.connect("script-message-received::saveFrame", self.save_frame)
         manager.register_script_message_handler("saveFrame")
@@ -323,13 +349,13 @@ class Panel(Gtk.Application):
     def start(self):
         self.generation += 1
         self.stack.set_visible_child_name("service")
-        self.message.set_text("Підключення до локальної служби…")
+        self.show_message("desktop.connecting")
         try:
             subprocess.Popen(
                 ["systemctl", "--user", "start", "--no-block", "logi-tune-ubuntu.service"]
             )
         except FileNotFoundError:
-            self.message.set_text("Системну службу користувача не знайдено.")
+            self.show_message("desktop.service_missing")
             return
         GLib.timeout_add(200, self.ready, self.generation, time.monotonic() + 10)
 
@@ -343,7 +369,7 @@ class Panel(Gtk.Application):
         except (OSError, URLError, ValueError):
             if time.monotonic() < deadline:
                 return True
-            self.message.set_text("Локальна служба недоступна. Перевірте logi-tune-ubuntu.service.")
+            self.show_message("desktop.service_unavailable")
             return False
         self.stack.set_visible_child_name("app")
         self.view.load_uri(ADDRESS)
@@ -368,8 +394,8 @@ class Panel(Gtk.Application):
         return False
 
     def capture_guide(self):
-        dialog = Gtk.Dialog(title="Знімок протоколу дока", transient_for=self.window, modal=True)
-        dialog.add_button("Закрити", Gtk.ResponseType.CLOSE)
+        dialog = Gtk.Dialog(title=t("desktop.capture.title"), transient_for=self.window, modal=True)
+        dialog.add_button(t("desktop.close"), Gtk.ResponseType.CLOSE)
         dialog.set_default_size(680, 480)
         text = Gtk.TextView(editable=False, cursor_visible=False, wrap_mode=Gtk.WrapMode.WORD_CHAR)
         text.set_left_margin(16)
@@ -384,12 +410,12 @@ class Panel(Gtk.Application):
 
     def failed(self, view, event, uri, error):
         if uri.startswith(ADDRESS):
-            self.message.set_text("Не вдалося відкрити панель.")
+            self.show_message("desktop.panel_failed")
             self.stack.set_visible_child_name("service")
         return True
 
     def terminated(self, *_):
-        self.message.set_text("Процес інтерфейсу завершився. Відкрийте панель повторно.")
+        self.show_message("desktop.web_terminated")
         self.stack.set_visible_child_name("service")
 
     def save_frame(self, manager, result):
@@ -405,7 +431,11 @@ class Panel(Gtk.Application):
         if not frame.startswith(b"\x89PNG\r\n\x1a\n"):
             return
         chooser = Gtk.FileChooserNative.new(
-            "Зберегти кадр", self.window, Gtk.FileChooserAction.SAVE, "Зберегти", "Скасувати"
+            t("desktop.frame.title"),
+            self.window,
+            Gtk.FileChooserAction.SAVE,
+            t("desktop.save"),
+            t("desktop.cancel"),
         )
         chooser.set_current_name(datetime.now().strftime("C920-%Y%m%d-%H%M%S.png"))
         chooser.set_do_overwrite_confirmation(True)
@@ -420,7 +450,7 @@ class Panel(Gtk.Application):
                 modal=True,
                 message_type=Gtk.MessageType.ERROR,
                 buttons=Gtk.ButtonsType.CLOSE,
-                text="Не вдалося зберегти кадр",
+                text=t("desktop.frame.error"),
             )
             dialog.format_secondary_text(error.message)
             dialog.run()
@@ -438,6 +468,6 @@ class Panel(Gtk.Application):
 
 if __name__ == "__main__":
     GLib.set_prgname("logi-tune-ubuntu")
-    GLib.set_application_name("Панель Logitech")
+    GLib.set_application_name(t("desktop.app_name"))
     Gdk.set_program_class("logi-tune-ubuntu")
     sys.exit(Panel().run(sys.argv))

@@ -10,20 +10,15 @@ import { closeControl, openControl } from './button-draft'
 import type { Control } from './button-draft'
 import ControlScheme from './ControlScheme.vue'
 import UiSelect from './UiSelect.vue'
+import { t } from './i18n'
 
 const props = defineProps<{ device: 'mouse' | 'keyboard'; updated: Date | null; model: string; available: boolean }>()
 const emit = defineEmits<{ modal: [open: boolean] }>()
 const assignments = useButtonAssignments(props.device, () => props.available, () => props.updated)
 const { state, error, savedCid, read } = assignments
-const mediaKeys = Object.entries(mediaNames).map(([code, name]) => [Number(code), name] as const)
-const mediaOptions = mediaKeys.map(([value, label]) => ({ value, label }))
-const actionKinds = [
-  { value: 'default', label: 'Стандартна дія' },
-  { value: 'keys', label: 'Комбінація клавіш' },
-  { value: 'media', label: 'Медіаклавіша' },
-  { value: 'desktop', label: 'Файл стільниці' },
-  { value: 'command', label: 'Команда' }
-]
+const mediaOptions = computed(() => Object.entries(mediaNames).map(([code, label]) => ({ value: Number(code), label })))
+const actionKinds = computed(() => (['default', 'keys', 'media', 'desktop', 'command'] as const)
+  .map(value => ({ value, label: actionCards[value].title })))
 const invalid = ref('')
 const recording = ref(false)
 const chord = ref<number[]>([])
@@ -43,7 +38,9 @@ const modal = computed(() => scheme.pinned && compact.value)
 watch(modal, value => emit('modal', value), { flush: 'sync' })
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
 
-const controls = computed(() => state.page?.controls ?? [])
+// Службові керовані елементи без фізичної кнопки (віртуальна кнопка жестів) не показуємо.
+const hiddenCids: Record<string, string[]> = { mouse: ['00D7'] }
+const controls = computed(() => (state.page?.controls ?? []).filter(control => !hiddenCids[props.device]?.includes(control.cid)))
 async function write() {
   if (!state.draft) return
   invalid.value = ''
@@ -102,7 +99,7 @@ function saveCommand() {
   if (state.draft?.kind !== 'command') return
   const [path = '', ...args] = state.draft.argv
   if (!path.startsWith('/') || args.some(arg => !arg)) {
-    invalid.value = 'Вкажіть абсолютний шлях і заповніть або вилучіть порожні аргументи.'
+    invalid.value = t('buttons.invalidCommand')
     return
   }
   void write()
@@ -114,8 +111,8 @@ function removeArg(index: number) {
 }
 
 function chip(control: Control) {
-  if (state.busy && state.openCid === control.cid) return 'Застосування…'
-  if (savedCid.value === control.cid) return 'Збережено'
+  if (state.busy && state.openCid === control.cid) return t('app.applying')
+  if (savedCid.value === control.cid) return t('guide.saved')
   return actionSummary(control.action)
 }
 
@@ -230,30 +227,30 @@ onBeforeUnmount(() => {
     <header class="screen-title buttons-heading">
       <div>
         <a class="back-link nav-button" :href="'#' + device">← {{ model }}</a>
-        <h1>Кнопки</h1>
+        <h1>{{ t('app.buttons.title') }}</h1>
         <p class="muted">{{ model }}<template v-if="state.page"> · {{ buttonCountLabel(controls.length) }}</template></p>
       </div>
       <button class="refresh info-overview" type="button" data-scheme-trigger
         :aria-expanded="scheme.pinned && scheme.anchor === header" @click="toggleOverview">
-        <Info :size="16" aria-hidden="true" /> Де розташовані кнопки
+        <Info :size="16" aria-hidden="true" /> {{ t('buttons.whereAre') }}
       </button>
       <ControlScheme v-if="!modal && scheme.open && scheme.anchor === header" :device="device" :cid="scheme.cid"
         :label="scheme.label" :pinned="scheme.pinned" :modal="false" @close="closeScheme()" @select="selectFromScheme" />
     </header>
     <section class="panel settings-panel buttons-panel">
-      <p v-if="!available" class="buttons-empty" role="status">Пристрій недоступний.</p>
+      <p v-if="!available" class="buttons-empty" role="status">{{ t('buttons.unavailable') }}</p>
       <p v-if="state.page?.warning" class="buttons-warning">{{ state.page.warning }}</p>
-      <p v-if="state.page?.injection === 'denied'" class="notice" role="status">Введення клавіш недоступне.</p>
+      <p v-if="state.page?.injection === 'denied'" class="notice" role="status">{{ t('buttons.injectionDenied') }}</p>
       <p v-if="state.page?.unavailable" class="notice" role="status">{{ state.page.unavailable }}</p>
       <div v-if="error" class="notice" role="alert">
         {{ assignmentErrors[error] }}
-        <button v-if="error === 'read' || error === 'write'" class="refresh" type="button" :disabled="state.busy" @click="retry">Спробувати ще</button>
+        <button v-if="error === 'read' || error === 'write'" class="refresh" type="button" :disabled="state.busy" @click="retry">{{ t('app.retry') }}</button>
       </div>
       <div v-if="available && !state.page && !error" class="skeletons" role="status">
-        <span class="sr-only">Зчитування кнопок…</span>
+        <span class="sr-only">{{ t('buttons.reading') }}</span>
         <div v-for="n in 4" :key="n" class="skeleton"></div>
       </div>
-      <p v-else-if="state.page && !controls.length && !state.page.unavailable" class="buttons-empty">Немає кнопок для призначення.</p>
+      <p v-else-if="state.page && !controls.length && !state.page.unavailable" class="buttons-empty">{{ t('buttons.none') }}</p>
       <ul v-if="controls.length" class="button-list">
         <li v-for="control in controls" :id="`button-row-${control.cid}`" :key="control.cid" class="button-row"
           :aria-busy="state.busy && state.openCid === control.cid" @focusin="rowFocus(control, $event)">
@@ -261,7 +258,7 @@ onBeforeUnmount(() => {
             <div class="button-copy">
               <div class="button-title">
                 <strong>{{ control.label }}</strong>
-                <span v-if="side(device, control.cid)" class="side-tag">на лівому боці</span>
+                <span v-if="side(device, control.cid)" class="side-tag">{{ t('buttons.leftSide') }}</span>
               </div>
               <p class="button-explain">{{ explain(device, control.cid) }} <code class="cid">{{ control.cid }}</code></p>
             </div>
@@ -271,7 +268,7 @@ onBeforeUnmount(() => {
                 aria-live="polite">{{ chip(control) }}</span>
               <div class="button-tools">
                 <button class="icon-button" type="button" data-scheme-trigger
-                  :aria-label="`Показати на схемі: ${control.label}`" :aria-expanded="scheme.pinned && scheme.anchor === control.cid"
+                  :aria-label="t('buttons.showOnScheme', { label: control.label })" :aria-expanded="scheme.pinned && scheme.anchor === control.cid"
                   @mouseenter="previewLater(control, $event.currentTarget as HTMLElement)" @mouseleave="hidePreview"
                   @focus="infoFocus(control, $event)" @blur="hidePreview" @click="infoClick(control, $event)">
                   <Info :size="17" />
@@ -279,47 +276,47 @@ onBeforeUnmount(() => {
                 <ControlScheme v-if="!modal && scheme.open && scheme.anchor === control.cid" :device="device" :cid="scheme.cid"
                   :label="scheme.label" :pinned="scheme.pinned" :modal="false" @close="closeScheme()" @select="selectFromScheme" />
                 <button class="refresh edit-button" type="button" :aria-expanded="state.openCid === control.cid"
-                  :aria-controls="`button-editor-${control.cid}`" @click="toggle(control.cid)">{{ state.openCid === control.cid ? 'Згорнути' : 'Змінити' }}</button>
+                  :aria-controls="`button-editor-${control.cid}`" @click="toggle(control.cid)">{{ state.openCid === control.cid ? t('buttons.collapse') : t('buttons.edit') }}</button>
               </div>
             </div>
           </div>
           <fieldset v-if="state.openCid === control.cid && state.draft" :id="`button-editor-${control.cid}`"
             class="button-editor" :disabled="!assignments.available(control.cid)"
-            :aria-label="`Призначення: ${control.label}`">
+            :aria-label="t('buttons.assignment', { label: control.label })">
             <div class="setting-row">
-              <label for="button-action">Дія</label>
+              <label for="button-action">{{ t('buttons.action') }}</label>
               <UiSelect id="button-action" :model-value="state.draft.kind" :options="actionKinds"
                 @change="chooseKind($event as Action['kind'])" />
             </div>
             <p class="button-explain">{{ actionCards[state.draft.kind].short }}
-              <a class="nav-button" :href="`#action-guide?device=${device}&kind=${state.draft.kind}&cid=${control.cid}`">Довідник дій ›</a>
+              <a class="nav-button" :href="`#action-guide?device=${device}&kind=${state.draft.kind}&cid=${control.cid}`">{{ t('buttons.guideLink') }}</a>
             </p>
             <div v-if="state.draft.kind === 'keys'" class="setting-row">
-              <output aria-live="polite">{{ recording ? chordLabel(chord) || 'Натисніть комбінацію…' : chordLabel(state.draft.codes) }}</output>
+              <output aria-live="polite">{{ recording ? chordLabel(chord) || t('buttons.pressCombo') : chordLabel(state.draft.codes) }}</output>
               <button class="refresh" type="button" :aria-pressed="recording" @click="startRecording"
-                @keydown="record" @keyup="finishRecording" @blur="recording = false">Записати</button>
+                @keydown="record" @keyup="finishRecording" @blur="recording = false">{{ t('buttons.record') }}</button>
             </div>
             <div v-if="state.draft.kind === 'media'" class="setting-row">
-              <label for="button-media">Медіаклавіша</label>
+              <label for="button-media">{{ t('guide.card.media.title') }}</label>
               <UiSelect id="button-media" :model-value="state.draft.code" :options="mediaOptions"
                 @change="state.draft.code = $event as number; write()" />
             </div>
             <div v-if="state.draft.kind === 'desktop'" class="setting-row rename">
-              <label for="button-desktop">Ідентифікатор .desktop</label>
+              <label for="button-desktop">{{ t('buttons.desktopId') }}</label>
               <input id="button-desktop" v-model="state.draft.id" maxlength="128" placeholder="firefox.desktop" @change="write">
             </div>
             <template v-if="state.draft.kind === 'command'">
               <div class="setting-row rename">
-                <label for="button-command">Шлях до програми</label>
+                <label for="button-command">{{ t('buttons.commandPath') }}</label>
                 <input id="button-command" v-model="state.draft.argv[0]" maxlength="256" placeholder="/usr/bin/…" @change="saveCommand">
               </div>
               <div v-for="(_, i) in state.draft.argv.slice(1)" :key="i" class="setting-row rename">
-                <label :for="'button-arg-' + i">Аргумент {{ i + 1 }}</label>
+                <label :for="'button-arg-' + i">{{ t('buttons.argument', { n: i + 1 }) }}</label>
                 <input :id="'button-arg-' + i" v-model="state.draft.argv[i + 1]" maxlength="256" @change="saveCommand">
-                <button class="refresh" type="button" :aria-label="'Вилучити аргумент ' + (i + 1)" @click="removeArg(i + 1)">Вилучити</button>
+                <button class="refresh" type="button" :aria-label="t('buttons.removeArgument', { n: i + 1 })" @click="removeArg(i + 1)">{{ t('buttons.remove') }}</button>
               </div>
               <button class="refresh add-arg" type="button" :disabled="state.draft.argv.length >= 8"
-                @click="state.draft.argv.push('')">Додати аргумент</button>
+                @click="state.draft.argv.push('')">{{ t('buttons.addArgument') }}</button>
             </template>
             <p v-if="invalid" class="notice" role="alert">{{ invalid }}</p>
           </fieldset>

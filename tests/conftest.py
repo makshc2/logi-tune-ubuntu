@@ -1,7 +1,7 @@
 import pytest
 
 from backend import google_calendar as cal
-from backend import secret_store
+from backend import i18n, secret_store
 
 
 class Vault:
@@ -48,3 +48,16 @@ def isolated(monkeypatch, tmp_path):
     yield vault
     if cal._flow:
         cal.close_flow(cal._flow)
+
+
+@pytest.fixture(autouse=True)
+def fixed_language(monkeypatch, tmp_path):
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "lang-state"))
+    for name in ("LC_MESSAGES", "LANGUAGE", "LANG"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("LC_ALL", "uk_UA.UTF-8")
+    i18n.set_language_override(None)
+    i18n.reset_cache()
+    yield
+    i18n.set_language_override(None)
+    i18n.reset_cache()

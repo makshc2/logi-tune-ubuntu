@@ -6,6 +6,8 @@ from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from .i18n import t
+
 log = logging.getLogger(__name__)
 
 WINDOW = timedelta(hours=24)
@@ -343,7 +345,7 @@ def parse_feed(
     text: str, account: str = "", now: datetime | None = None, *, window: timedelta = WINDOW
 ) -> list[dict[str, Any]]:
     if "BEGIN:VCALENDAR" not in text[:4096].upper():
-        raise FeedError("Адреса не повертає календар у форматі iCal.")
+        raise FeedError(t("api.calendar.ical_invalid"))
     now = (now or datetime.now(UTC)).astimezone(UTC)
     window_end = now + window
     events = read_events(text)

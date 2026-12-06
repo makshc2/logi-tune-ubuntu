@@ -2,6 +2,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from .i18n import t
+
 
 class Option(BaseModel):
     value: int
@@ -22,7 +24,7 @@ class Setting(BaseModel):
 
     def validate_write(self, value: int):
         if self.disabled:
-            raise ValueError("Параметр зараз недоступний для зміни.")
+            raise ValueError(t("api.settings.disabled"))
         if self.kind == "choice":
             valid = any(option.value == value for option in self.options)
         elif self.kind == "action":
@@ -32,7 +34,7 @@ class Setting(BaseModel):
                 self.minimum <= value <= self.maximum and (value - self.minimum) % self.step == 0
             )
         if not valid:
-            raise ValueError("Пристрій не підтримує вибране значення.")
+            raise ValueError(t("api.settings.unsupported_value"))
 
 
 class Change(BaseModel):
@@ -49,6 +51,6 @@ class SettingsPage(BaseModel):
 def validate(controls: list[Setting], change: Change) -> Setting:
     setting = next((item for item in controls if item.key == change.key), None)
     if setting is None:
-        raise ValueError("Цей параметр недоступний для пристрою.")
+        raise ValueError(t("api.settings.unknown"))
     setting.validate_write(change.value)
     return setting

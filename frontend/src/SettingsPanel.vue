@@ -5,6 +5,7 @@ import CalendarPanel from './CalendarPanel.vue'
 import EqSlider from './EqSlider.vue'
 import UiSelect from './UiSelect.vue'
 import { api } from './devices'
+import { language, t } from './i18n'
 import type { DeviceId } from './devices'
 
 interface Setting {
@@ -46,7 +47,8 @@ const audioKeys = ['volume_sink', 'mute_sink', 'volume_source', 'mute_source']
 const eqKeys = ['eq_band_1', 'eq_band_2', 'eq_band_3', 'eq_band_4', 'eq_band_5']
 const defaultKeys = ['default_sink', 'default_source']
 const headsetKeys = ['capture_level', 'capture_mute']
-const format = new Intl.NumberFormat('uk-UA')
+const locale = computed(() => language.value === 'uk' ? 'uk-UA' : 'en-GB')
+const format = computed(() => new Intl.NumberFormat(locale.value))
 
 function ordered(keys: string[]) {
   return keys.flatMap(key => controls.value.find(item => item.key === key) ?? [])
@@ -62,8 +64,8 @@ const delaysAvailable = computed(() => controls.value.find(item => item.key === 
 const delayKeys = ['backlight_hands_out', 'backlight_hands_in', 'backlight_power']
 const groups = computed(() => {
   if (props.device === 'dock') return [
-    { id: 'audio', title: 'Звук', items: ordered(audioKeys) },
-    { id: 'equalizer', title: 'Еквалайзер', items: ordered(['eq_preset']) },
+    { id: 'audio', title: t('settings.audio'), items: ordered(audioKeys) },
+    { id: 'equalizer', title: t('settings.equalizer'), items: ordered(['eq_preset']) },
     { id: 'calendar', title: '', items: [] },
     { id: 'pcm', title: '', items: [] },
     { id: 'name', title: '', items: [] },
@@ -78,7 +80,7 @@ const groups = computed(() => {
     { id: 'camera-reset', title: '', items: [] }
   ]
   const keys = props.device === 'mouse' ? mouseKeys : keyboardKeys
-  return [{ id: 'daily', title: 'Зараз', items: [...ordered(keys), ...remaining(keys)] }]
+  return [{ id: 'daily', title: t('settings.now'), items: [...ordered(keys), ...remaining(keys)] }]
 })
 
 function value(item: Setting) {
@@ -88,10 +90,10 @@ function percent(item: Setting) {
   return item.maximum === item.minimum ? '0%' : (100 * (value(item) - item.minimum) / (item.maximum - item.minimum)) + '%'
 }
 function displayValue(item: Setting) {
-  return format.format(value(item)) + (item.unit === '%' ? '%' : item.unit ? ' ' + item.unit : '')
+  return format.value.format(value(item)) + (item.unit === '%' ? '%' : item.unit ? ' ' + item.unit : '')
 }
 function direction(key: string) {
-  return key === 'default_sink' ? 'Вихід' : 'Вхід'
+  return t(key === 'default_sink' ? 'settings.output' : 'settings.input')
 }
 function outcome(key: string, text: string, error = false) {
   statusKey.value = key
@@ -108,7 +110,7 @@ async function read() {
     if (!data.unavailable) controls.value = data.controls
     readFailure.value = data.unavailable ?? ''
   } catch {
-    if (!lifetime.signal.aborted && started === version) readFailure.value = 'Не вдалося зчитати налаштування.'
+    if (!lifetime.signal.aborted && started === version) readFailure.value = t('settings.readFailed')
   } finally {
     if (!lifetime.signal.aborted) hasRead.value = true
     reading = false
@@ -148,14 +150,14 @@ async function flush() {
         if (!lifetime.signal.aborted && !queue.has(key)) {
           delete drafts.value[key]
           const label = actual?.options.find(option => option.value === actual.value)?.label
-            ?? (actual?.kind === 'switch' ? (actual.value ? 'увімкнено' : 'вимкнено') : actual && displayValue(actual))
-          outcome(key, actual && actual.kind !== 'action' && label ? actual.label + ' — ' + label : 'Зміну підтверджено.')
+            ?? (actual?.kind === 'switch' ? t(actual.value ? 'settings.on' : 'settings.off') : actual && displayValue(actual))
+          outcome(key, actual && actual.kind !== 'action' && label ? actual.label + ' — ' + label : t('settings.changeConfirmed'))
         }
       } catch (error) {
         failed = true
         if (!lifetime.signal.aborted && !queue.has(key)) {
           delete drafts.value[key]
-          outcome(key, error instanceof Error ? error.message : 'Запис не підтверджено.', true)
+          outcome(key, error instanceof Error ? error.message : t('settings.writeUnconfirmed'), true)
         }
       }
     }
@@ -178,11 +180,11 @@ async function setDefaults() {
       activeDefault.value = key
       try {
         await write(key, 1)
-        outcome(key, direction(key) + ' · підтверджено')
+        outcome(key, t('settings.defaults.confirmed', { direction: direction(key) }))
       } catch (error) {
         if (lifetime.signal.aborted) return
         failures.push(key)
-        outcome(key, direction(key) + ' · ' + (error instanceof Error ? error.message : 'Дію не підтверджено.'), true)
+        outcome(key, direction(key) + ' · ' + (error instanceof Error ? error.message : t('settings.actionUnconfirmed')), true)
       }
     }
     failedDefaults.value = failures
@@ -208,7 +210,7 @@ async function dockAction(key: 'dock-name' | 'sound' | 'microphone') {
     outcome(key, data.message)
     emit('changed')
   } catch (error) {
-    if (!lifetime.signal.aborted) outcome(key, error instanceof Error ? error.message : 'Дію не підтверджено.', true)
+    if (!lifetime.signal.aborted) outcome(key, error instanceof Error ? error.message : t('settings.actionUnconfirmed'), true)
   } finally {
     working.value = false
     if (queue.size) void flush()
@@ -226,17 +228,17 @@ async function resetCamera() {
     const { data } = await api.post<Page>('camera/reset', {}, { signal: lifetime.signal })
     if (data.unavailable) throw new Error(data.unavailable)
     controls.value = data.controls
-    outcome('camera-reset', 'Налаштування камери скинуто до стандартних.')
+    outcome('camera-reset', t('settings.camera.resetDone'))
     emit('changed')
   } catch (error) {
-    if (!lifetime.signal.aborted) outcome('camera-reset', error instanceof Error ? error.message : 'Скидання не підтверджено.', true)
+    if (!lifetime.signal.aborted) outcome('camera-reset', error instanceof Error ? error.message : t('settings.camera.resetUnconfirmed'), true)
   } finally {
     working.value = false
   }
 }
 
 function rowStatus(key: string) {
-  if (statusKey.value === key && working.value) return key === 'microphone' ? 'Говоріть у мікрофон — запис 3 с…' : 'Застосування…'
+  if (statusKey.value === key && working.value) return t(key === 'microphone' ? 'settings.mic.recording' : 'app.applying')
   return rowMessages.value[key]?.text
 }
 
@@ -248,11 +250,11 @@ onBeforeUnmount(() => { window.clearTimeout(timer); lifetime.abort() })
 
 <template>
   <div v-if="!hasRead" class="panel skeletons" role="status">
-    <span class="sr-only">Зчитування параметрів…</span>
+    <span class="sr-only">{{ t('settings.reading') }}</span>
     <div v-for="n in 4" :key="n" class="skeleton"></div>
   </div>
   <div v-if="readFailure" role="alert" class="notice">{{ readFailure }}
-    <button class="refresh" type="button" :disabled="working" @click="read">Спробувати ще</button>
+    <button class="refresh" type="button" :disabled="working" @click="read">{{ t('app.retry') }}</button>
   </div>
 
   <template v-for="group in groups" :key="group.id">
@@ -260,19 +262,19 @@ onBeforeUnmount(() => { window.clearTimeout(timer); lifetime.abort() })
     <section v-else-if="group.id === 'pcm' && $slots.pcm" class="panel pcm-card"><slot name="pcm" /></section>
     <section v-else-if="group.id === 'name' && dockName !== undefined" class="panel">
       <form class="setting-row rename" @submit.prevent="dockAction('dock-name')">
-        <label for="edit-dock-name">Назва дока</label>
+        <label for="edit-dock-name">{{ t('settings.dockName') }}</label>
         <input id="edit-dock-name" v-model="nameDraft" type="text" maxlength="31" autocomplete="off" spellcheck="false">
-        <button class="refresh" type="submit" :disabled="working || !nameDraft.trim() || nameDraft.trim() === dockName">Змінити назву</button>
+        <button class="refresh" type="submit" :disabled="working || !nameDraft.trim() || nameDraft.trim() === dockName">{{ t('settings.rename') }}</button>
         <span v-if="rowStatus('dock-name')" class="row-status" role="status">{{ rowStatus('dock-name') }}</span>
       </form>
     </section>
     <section v-else-if="group.id === 'sound-test'" class="panel">
       <div class="setting-row">
         <button class="refresh" type="button" :disabled="working" @click="dockAction('sound')">
-          <Volume2 :size="16" aria-hidden="true" /> Перевірити звук
+          <Volume2 :size="16" aria-hidden="true" /> {{ t('settings.testSound') }}
         </button>
         <button class="refresh" type="button" :disabled="working" @click="dockAction('microphone')">
-          <Mic :size="16" aria-hidden="true" /> Перевірити мікрофон
+          <Mic :size="16" aria-hidden="true" /> {{ t('settings.testMic') }}
         </button>
         <span v-if="rowStatus('sound')" class="row-status" :class="{ 'row-error': rowMessages.sound?.error }" role="status">{{ rowStatus('sound') }}</span>
         <span v-if="rowStatus('microphone')" class="row-status" :class="{ 'row-error': rowMessages.microphone?.error }" role="status">{{ rowStatus('microphone') }}</span>
@@ -281,7 +283,7 @@ onBeforeUnmount(() => { window.clearTimeout(timer); lifetime.abort() })
     <section v-else-if="group.id === 'camera-reset' && controls.length" class="panel">
       <div class="setting-row">
         <button class="refresh" type="button" :disabled="working" @click="resetCamera">
-          <RotateCcw :size="16" aria-hidden="true" /> Скинути до стандартних
+          <RotateCcw :size="16" aria-hidden="true" /> {{ t('settings.camera.reset') }}
         </button>
         <span v-if="rowStatus('camera-reset')" class="row-status" :class="{ 'row-error': rowMessages['camera-reset']?.error }" role="status">{{ rowStatus('camera-reset') }}</span>
       </div>
@@ -292,10 +294,10 @@ onBeforeUnmount(() => { window.clearTimeout(timer); lifetime.abort() })
         <div v-for="item in group.items" :key="item.key" class="setting-row"
           :class="{ stack: item.kind === 'range' && !(item.key === 'light_level' && !manualConfirmed) && !(delayKeys.includes(item.key) && !delaysAvailable) || item.key === 'ratchet' || item.key === 'backlight' }">
           <template v-if="item.key === 'light_level' && !manualConfirmed">
-            <span>{{ item.label }}</span><small class="muted">лише в режимі «Вручну»</small>
+            <span>{{ item.label }}</span><small class="muted">{{ t('settings.manualOnly') }}</small>
           </template>
           <template v-else-if="delayKeys.includes(item.key) && !delaysAvailable">
-            <span>{{ item.label }}</span><small class="muted">лише при ввімкненому підсвічуванні</small>
+            <span>{{ item.label }}</span><small class="muted">{{ t('settings.backlightOnly') }}</small>
           </template>
           <template v-else-if="item.kind === 'range'">
             <div class="setting-value">
@@ -328,14 +330,14 @@ onBeforeUnmount(() => { window.clearTimeout(timer); lifetime.abort() })
           <span v-if="rowStatus(item.key)" class="row-status" :class="{ 'row-error': rowMessages[item.key]?.error }" role="status">{{ rowStatus(item.key) }}</span>
         </div>
         <div v-if="group.id === 'audio' && defaults.length" class="setting-row">
-          <span>{{ defaults.length === 2 ? 'Типовий вихід і вхід' : defaults[0]?.key === 'default_sink' ? 'Типовий вихід' : 'Типовий вхід' }}</span>
+          <span>{{ defaults.length === 2 ? t('settings.defaults.both') : defaults[0]?.key === 'default_sink' ? t('settings.defaults.output') : t('settings.defaults.input') }}</span>
           <button class="refresh" type="button" :disabled="working || (!failedDefaults.length && defaults.every(item => item.disabled))" @click="setDefaults">
-            {{ failedDefaults.length === 1 ? 'Повторити · ' + direction(failedDefaults[0]!).toLocaleLowerCase('uk-UA')
-              : failedDefaults.length ? 'Повторити' : defaults.length === 2 ? 'Зробити типовими' : defaults[0]?.label }}
+            {{ failedDefaults.length === 1 ? t('settings.defaults.retryDirection', { direction: direction(failedDefaults[0]!).toLocaleLowerCase(locale) })
+              : failedDefaults.length ? t('settings.defaults.retry') : defaults.length === 2 ? t('settings.defaults.makeDefault') : defaults[0]?.label }}
           </button>
           <template v-for="key in defaultKeys" :key="key">
             <span v-if="activeDefault === key || rowMessages[key]" class="row-status" :class="{ 'row-error': activeDefault !== key && rowMessages[key]?.error }" role="status">
-              {{ activeDefault === key ? direction(key) + ' · Застосування…' : rowMessages[key]?.text }}
+              {{ activeDefault === key ? direction(key) + ' · ' + t('app.applying') : rowMessages[key]?.text }}
             </span>
           </template>
         </div>
@@ -344,7 +346,7 @@ onBeforeUnmount(() => { window.clearTimeout(timer); lifetime.abort() })
             <EqSlider :model-value="value(item)" :min="item.minimum" :max="item.maximum" :step="item.step"
               :label="item.label" :disabled="item.disabled" @update:model-value="edit(item, $event)" />
             <output class="eq-value">{{ value(item) > 0 ? '+' : '' }}{{ value(item) }}</output>
-            <span class="eq-name">{{ item.label.replace(/^Еквалайзер:\s*/, '') }}</span>
+            <span class="eq-name">{{ item.label.replace(/^[^:]+:\s*/, '') }}</span>
           </div>
           <template v-for="item in bands" :key="item.key">
             <span v-if="rowStatus(item.key)" class="row-status" :class="{ 'row-error': rowMessages[item.key]?.error }" role="status">{{ rowStatus(item.key) }}</span>

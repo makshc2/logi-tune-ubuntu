@@ -1,6 +1,8 @@
 import axios from 'axios'
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
+// @ts-expect-error TS5097: node --test needs the .ts extension
+import { t } from './i18n/index.ts'
 
 export const deviceIds = ['dock', 'mouse', 'keyboard', 'camera'] as const
 export type DeviceId = typeof deviceIds[number]
@@ -57,7 +59,7 @@ export const useDevices = defineStore('devices', () => {
       updated.value = new Date()
       error.value = ''
     } catch {
-      if (!signal.aborted) error.value = 'Немає зв’язку з локальною службою. Перевірте, чи працює logi-tune-ubuntu.service, і оновіть дані.'
+      if (!signal.aborted) error.value = t('devices.error.offline')
     } finally {
       loading.value = false
     }

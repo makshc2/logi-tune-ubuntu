@@ -1,25 +1,33 @@
 import json
 import logging
+import sys
 from dataclasses import dataclass
 from http.client import HTTPConnection, HTTPException
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Thread
 
-DEVICE_LABELS = {"mouse": "Миша", "keyboard": "Клавіатура"}
+ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from backend import i18n
+from backend.i18n import t
+
+DEVICE_IDS = ("mouse", "keyboard")
 DEVICE_STATES = {
-    "reading": "зчитування",
-    "offline": "від’єднано",
-    "error": "помилка читання",
+    "reading": "tray.state.reading",
+    "offline": "tray.state.offline",
+    "error": "tray.state.error",
 }
 BATTERY_STATES = {
-    0: "розряджається",
-    1: "заряджається",
-    2: "майже заряджено",
-    3: "заряджено",
-    4: "повільно заряджається",
-    5: "помилка батареї",
-    6: "температурна помилка",
+    0: "tray.battery.discharging",
+    1: "tray.battery.charging",
+    2: "tray.battery.almost_full",
+    3: "tray.battery.full",
+    4: "tray.battery.slow_charging",
+    5: "tray.battery.error",
+    6: "tray.battery.temperature_error",
 }
 WATCHER = "org.kde.StatusNotifierWatcher"
 HOST_PROPERTY = "IsStatusNotifierHostRegistered"
@@ -32,6 +40,8 @@ class Battery:
     percent: int | None = None
     state: int | None = None
     unavailable: str | None = None
+    device_id: str | None = None
+    reason_key: str | None = None
 
     @property
     def charging(self):
@@ -55,15 +65,25 @@ class Battery:
 
     @property
     def text(self):
+        label = t(f"tray.device.{self.device_id}") if self.device_id else self.label
         if self.unavailable:
-            return f"{self.label} · {self.unavailable}"
-        charge = f"{self.percent}%" if self.percent is not None else "· заряд невідомий"
-        state_text = BATTERY_STATES.get(self.state, "стан невідомий")
-        return f"{self.label} {charge} · {state_text}"
+            reason = t(self.reason_key) if self.reason_key else self.unavailable
+            return f"{label} · {reason}"
+        charge = f"{self.percent}%" if self.percent is not None else t("tray.charge_unknown")
+        state_key = BATTERY_STATES.get(self.state, "tray.battery_state_unknown")
+        return f"{label} {charge} · {t(state_key)}"
 
 
-def unavailable_batteries(reason):
-    return tuple(Battery(label, unavailable=reason) for label in DEVICE_LABELS.values())
+def unavailable_batteries(reason_key):
+    return tuple(
+        Battery(
+            t(f"tray.device.{device_id}"),
+            unavailable=t(reason_key),
+            device_id=device_id,
+            reason_key=reason_key,
+        )
+        for device_id in DEVICE_IDS
+    )
 
 
 def normalize_batteries(payload):
@@ -75,12 +95,18 @@ def normalize_batteries(payload):
         if isinstance(device, dict) and isinstance(device.get("id"), str)
     }
     batteries = []
-    for device_id, label in DEVICE_LABELS.items():
+    for device_id in DEVICE_IDS:
+        label = t(f"tray.device.{device_id}")
         device = devices.get(device_id, {})
         status = device.get("status")
         if status != "ready":
-            reason = DEVICE_STATES.get(status) if isinstance(status, str) else None
-            batteries.append(Battery(label, unavailable=reason or "пристрій недоступний"))
+            reason_key = DEVICE_STATES.get(status) if isinstance(status, str) else None
+            reason_key = reason_key or "tray.device_unavailable"
+            batteries.append(
+                Battery(
+                    label, unavailable=t(reason_key), device_id=device_id, reason_key=reason_key
+                )
+            )
             continue
         raw_fields = device.get("fields")
         fields = {
@@ -95,6 +121,7 @@ def normalize_batteries(payload):
                 label,
                 percent if type(percent) is int and 0 <= percent <= 100 else None,
                 state if type(state) is int and state in BATTERY_STATES else None,
+                device_id=device_id,
             )
         )
     return tuple(batteries)
@@ -102,7 +129,7 @@ def normalize_batteries(payload):
 
 def battery_svg(batteries):
     parts = ['<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">']
-    for x, device_id, battery in zip((1, 13), DEVICE_LABELS, batteries, strict=True):
+    for x, device_id, battery in zip((1, 13), DEVICE_IDS, batteries, strict=True):
         color = battery.color
         parts.extend(
             (
@@ -157,11 +184,32 @@ def read_batteries():
         connection.close()
 
 
+def read_language():
+    connection = HTTPConnection("127.0.0.1", 8765, timeout=3)
+    try:
+        connection.request("GET", "/api/language")
+        with connection.getresponse() as response:
+            if response.status != 200:
+                return None
+            payload = json.load(response)
+    except (OSError, HTTPException, ValueError):
+        return None
+    finally:
+        connection.close()
+    language = payload.get("language") if isinstance(payload, dict) else None
+    return language if language in i18n.SUPPORTED else None
+
+
 class BatteryPoller:
-    def __init__(self, glib, publish, read=read_batteries):
+    def __init__(
+        self, glib, publish, read=read_batteries, read_language=None, language_changed=None
+    ):
         self.glib = glib
         self.publish = publish
         self.read = read
+        self.read_language = read_language
+        self.language_changed = language_changed
+        self.language = None
         self.timer = None
         self.running = False
         self.closed = False
@@ -175,13 +223,25 @@ class BatteryPoller:
         try:
             batteries = self.read()
         except (OSError, HTTPException, TypeError, ValueError):
-            batteries = unavailable_batteries("служба недоступна")
-        self.glib.idle_add(self.completed, batteries)
+            batteries = unavailable_batteries("tray.service_unavailable")
+        lang = None
+        if self.read_language is not None:
+            try:
+                lang = self.read_language()
+            except Exception:  # noqa: BLE001 - any reader failure means "unknown"
+                lang = None
+        self.glib.idle_add(self.completed, batteries, lang)
 
-    def completed(self, batteries):
+    def completed(self, batteries, lang=None):
         self.running = False
         if not self.closed:
+            effective = lang if lang in i18n.SUPPORTED else i18n.resolve("auto")
+            i18n.set_language_override(effective)
             self.publish(batteries)
+            if effective != self.language:
+                self.language = effective
+                if self.language_changed is not None:
+                    self.language_changed(effective)
             self.timer = self.glib.timeout_add(8000, self.tick)
         return False
 
@@ -247,7 +307,7 @@ def set_tooltip(indicator, text):
 
 class Tray:
     @classmethod
-    def create(cls, toggle, quit, host_changed, show_panel):
+    def create(cls, toggle, quit, host_changed, show_panel, language_changed=None):
         import gi
 
         try:
@@ -255,6 +315,7 @@ class Tray:
             from gi.repository import AyatanaAppIndicator3, Gio, GLib, GObject, Gtk
         except (ImportError, ValueError):
             return None
+        i18n.set_language_override(i18n.resolve("auto"))
         try:
             return cls(
                 AyatanaAppIndicator3,
@@ -266,13 +327,30 @@ class Tray:
                 quit,
                 host_changed,
                 show_panel,
+                language_changed,
             )
         except (GLib.Error, OSError) as error:
             log.warning("Індикатор батарей недоступний: %s", error)
             return None
 
-    def __init__(self, ayatana, gio, glib, gobject, gtk, toggle, quit, host_changed, show_panel):
+    def __init__(
+        self,
+        ayatana,
+        gio,
+        glib,
+        gobject,
+        gtk,
+        toggle,
+        quit,
+        host_changed,
+        show_panel,
+        language_changed=None,
+    ):
         self.gio = gio
+        self.gtk = gtk
+        self.language_changed = language_changed
+        self.batteries = ()
+        self.visible = True
         self.glib = glib
         self.host_changed = host_changed
         self.closed = False
@@ -297,44 +375,52 @@ class Tray:
         self.indicator = ayatana.Indicator.new(
             "logi-tune", "preferences-desktop-peripherals", ayatana.IndicatorCategory.HARDWARE
         )
-        self.indicator.set_title("Панель Logitech")
+        self.indicator.set_title(t("tray.title"))
         self.indicator.set_icon_theme_path(self.icons.name)
 
         menu = gtk.Menu()
-        self.status_items = [gtk.MenuItem() for _ in DEVICE_LABELS]
+        self.status_items = [gtk.MenuItem() for _ in DEVICE_IDS]
         for item in self.status_items:
             item.set_sensitive(False)
             menu.append(item)
         menu.append(gtk.SeparatorMenuItem())
-        self.toggle_item = gtk.MenuItem.new_with_label("Сховати панель")
+        self.toggle_item = gtk.MenuItem.new_with_label(t("tray.menu.hide"))
         self.toggle_item.connect("activate", lambda *_: toggle())
         menu.append(self.toggle_item)
         self.display = menu.get_display()
         monitor_items = []
+        monitor_labels = []
 
         def update_monitors(*_):
             for item in monitor_items:
                 item.destroy()
             monitor_items.clear()
+            monitor_labels.clear()
             if self.display.get_n_monitors() < 2:
                 return
             for index in range(self.display.get_n_monitors()):
                 monitor = self.display.get_monitor(index)
                 area = monitor.get_geometry()
-                label = f"Показати на моніторі {index + 1} ({area.width}×{area.height})"
-                item = gtk.MenuItem.new_with_label(label)
+                monitor_labels.append((index + 1, area.width, area.height))
+                item = gtk.MenuItem.new_with_label(self.monitor_label(monitor_labels[-1]))
                 item.connect("activate", lambda _, target=monitor: show_panel(target))
                 menu.insert(item, len(self.status_items) + 2 + index)
                 item.show()
                 monitor_items.append(item)
 
+        def relabel_monitors():
+            for item, geometry in zip(monitor_items, monitor_labels, strict=True):
+                item.set_label(self.monitor_label(geometry))
+
+        self.relabel_monitors = relabel_monitors
         self.monitor_handlers = [
             self.display.connect_after(signal, update_monitors)
             for signal in ("monitor-added", "monitor-removed")
         ]
         update_monitors()
-        exit_item = gtk.MenuItem.new_with_label("Вийти")
-        exit_item.connect("activate", lambda *_: quit())
+        self.exit_item = gtk.MenuItem.new_with_label(t("tray.menu.quit"))
+        self.exit_item.connect("activate", lambda *_: quit())
+        exit_item = self.exit_item
         menu.append(exit_item)
         menu.show_all()
         self.indicator.set_menu(menu)
@@ -345,10 +431,33 @@ class Tray:
             self.watcher.connect("g-properties-changed", self.refresh_host),
             self.watcher.connect("g-signal", self.watcher_signal),
         )
-        self.publish(unavailable_batteries("зчитування"))
-        self.poller = BatteryPoller(glib, self.publish)
+        self.publish(unavailable_batteries("tray.state.reading"))
+        self.poller = BatteryPoller(
+            glib,
+            self.publish,
+            read_language=read_language,
+            language_changed=self.on_language_changed,
+        )
         self.poller.start()
         self.refresh_host()
+
+    @staticmethod
+    def monitor_label(geometry):
+        number, width, height = geometry
+        return t("tray.menu.monitor", n=number, w=width, h=height)
+
+    def on_language_changed(self, lang):
+        if self.closed:
+            return
+        self.indicator.set_title(t("tray.title"))
+        self.set_visible(self.visible)
+        self.exit_item.set_label(t("tray.menu.quit"))
+        self.relabel_monitors()
+        self.publish(self.batteries)
+        if self.icon is not None:
+            self.indicator.set_icon_full(str(self.icon), t("tray.icon_description"))
+        if self.language_changed is not None:
+            self.language_changed(lang)
 
     def watcher_signal(self, proxy, sender, signal, parameters):
         if signal in ("StatusNotifierHostRegistered", "StatusNotifierHostUnregistered"):
@@ -397,9 +506,11 @@ class Tray:
             self.host_changed(self.host_registered and self.indicator_connected)
 
     def set_visible(self, visible):
-        self.toggle_item.set_label("Сховати панель" if visible else "Показати панель")
+        self.visible = visible
+        self.toggle_item.set_label(t("tray.menu.hide" if visible else "tray.menu.show"))
 
     def publish(self, batteries):
+        self.batteries = batteries
         text = "\n".join(battery.text for battery in batteries)
         for item, battery in zip(self.status_items, batteries, strict=True):
             item.set_label(battery.text)
@@ -413,7 +524,7 @@ class Tray:
             except OSError as error:
                 log.warning("Не вдалося оновити іконку батарей: %s", error)
                 return
-            self.indicator.set_icon_full(str(icon), "Заряд миші та клавіатури")
+            self.indicator.set_icon_full(str(icon), t("tray.icon_description"))
             if self.icon is not None:
                 self.icon.unlink(missing_ok=True)
             self.icon = icon

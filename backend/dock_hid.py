@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from . import dock_protocol as protocol
+from .i18n import t
 from .usb import attribute, nodes_for
 
 log = logging.getLogger(__name__)
@@ -32,7 +33,7 @@ def hidraw_path(usb: Path) -> Path:
     for node in nodes_for("hidraw", usb):
         if INTERFACE_SUFFIX in str(node.resolve()):
             return Path("/dev") / node.name
-    raise DockHidError("Керівний інтерфейс дока недоступний.")
+    raise DockHidError(t("device.dock.hid.unavailable"))
 
 
 @contextmanager
@@ -42,9 +43,9 @@ def open_dock(usb: Path):
         try:
             fd = os.open(path, os.O_RDWR | os.O_NONBLOCK)
         except PermissionError as error:
-            raise DockHidError("Немає доступу до керівного інтерфейсу дока.") from error
+            raise DockHidError(t("device.dock.hid.denied")) from error
         except OSError as error:
-            raise DockHidError("Не вдалося відкрити керівний інтерфейс дока.") from error
+            raise DockHidError(t("device.dock.hid.open_failed")) from error
         try:
             yield fd
         finally:
@@ -78,7 +79,7 @@ def transact(fd: int, frame: bytes, index: int, function: int) -> bytes:
             continue
         if protocol.is_reply(reply, index, function):
             return reply.params
-    raise DockHidError("Док не відповів на запит.")
+    raise DockHidError(t("device.dock.hid.no_reply"))
 
 
 def feature_index(fd: int, feature: int) -> int:
@@ -99,7 +100,7 @@ def verified_serial(fd: int, usb: Path) -> str:
     info = feature_index(fd, protocol.FEATURE_INFO)
     serial = protocol.decode_serial(request(fd, info, protocol.INFO_SERIAL))
     if serial != attribute(usb, "serial"):
-        raise DockHidError("Серійний номер HID не збігається з USB-пристроєм.")
+        raise DockHidError(t("device.dock.hid.serial_mismatch"))
     return serial
 
 
@@ -130,7 +131,7 @@ def write_name(usb: Path, name: str) -> str:
             transact(fd, raw, index, protocol.FUNCTION_SET)
             actual = protocol.decode_name(request(fd, index, protocol.FUNCTION_GET))
             if actual != name:
-                raise DockHidError("Док не підтвердив нову назву.")
+                raise DockHidError(t("device.dock.hid.name_unconfirmed"))
             return actual
     except protocol.DockProtocolError as error:
         raise DockHidError(str(error)) from error
@@ -150,7 +151,7 @@ def write_equalizer(usb: Path, preset: int, bands: tuple[int, ...]) -> protocol.
                 preset != protocol.PRESET_CUSTOM or actual.bands == expected.bands
             )
             if not confirmed:
-                raise DockHidError("Док не підтвердив стан еквалайзера.")
+                raise DockHidError(t("device.dock.hid.eq_unconfirmed"))
             return actual
     except protocol.DockProtocolError as error:
         raise DockHidError(str(error)) from error

@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from . import dock_hid, google_calendar
+from .i18n import t
 from .usb import usb_devices
 
 log = logging.getLogger(__name__)
@@ -80,7 +81,7 @@ def sync_calendar() -> None:
 def set_call_light(on: bool) -> None:
     docks = usb_devices("0acc")
     if not docks:
-        raise dock_hid.DockHidError("Док не підключено.")
+        raise dock_hid.DockHidError(t("device.dock.not_connected"))
     dock_hid.write_call_reminder(docks[0], on)
 
 

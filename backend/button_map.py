@@ -10,9 +10,9 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError, field_validator
 
 from . import button_actions, hid
+from .i18n import t
 
 log = logging.getLogger(__name__)
-WARNING = "Solaar або logid скидають перехоплення кнопок, якщо їх запущено."
 PRIMARY = (0x50, 0x51)
 _lock = threading.Lock()
 
@@ -30,7 +30,7 @@ class Keys(Default):
     @classmethod
     def different(cls, codes):
         if len(set(codes)) != len(codes):
-            raise ValueError("Коди клавіш повторюються.")
+            raise ValueError(t("api.button.duplicate_codes"))
         return codes
 
 
@@ -49,9 +49,9 @@ class Command(Default):
     @classmethod
     def absolute(cls, argv):
         if any("\0" in arg for arg in argv):
-            raise ValueError("Аргументи не можуть містити NUL.")
+            raise ValueError(t("api.button.nul"))
         if not argv[0].startswith("/"):
-            raise ValueError("Перший аргумент має бути абсолютним шляхом.")
+            raise ValueError(t("api.button.relative_path"))
         return argv
 
 
@@ -165,14 +165,14 @@ def _device(kind):
                 device = hid.Peripheral(fd, slot)
                 yield device, serial, features[0x1B04], hid._records.get(key, {})
                 return
-    raise hid.HidError("Пристрій Bolt недоступний. Оновіть список пристроїв.")
+    raise hid.HidError(t("api.button.bolt_unavailable"))
 
 
 def _apply(device, index, serial, records, change):
     cid = int(change.cid, 16)
     record = records.get(cid)
     if record is None or not record.divertable:
-        raise UnsupportedControl("Цей контроль не підтримує призначення.")
+        raise UnsupportedControl(t("api.button.unsupported_control"))
     device.request(index, 3, hid.divert_params(cid, change.action.kind != "default"))
     _save(serial, cid, change.action)
 
@@ -194,7 +194,7 @@ def page(kind, change=None):
     controls = [
         ButtonControl(
             cid=f"{cid:04X}",
-            label=hid.KEYS.get(cid, f"Кнопка {cid:04X}"),
+            label=hid.key_labels().get(cid, t("api.button.fallback_label", cid=f"{cid:04X}")),
             action=saved.get(f"{cid:04X}", Default()),
         )
         for cid, record in sorted(records.items())
@@ -204,7 +204,7 @@ def page(kind, change=None):
         serial=serial,
         unavailable=unavailable,
         injection=button_actions.injection_status(),
-        warning=WARNING,
+        warning=t("api.button.solaar_warning"),
         controls=controls,
     )
 

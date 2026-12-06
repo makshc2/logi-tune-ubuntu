@@ -7,7 +7,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from backend import google_calendar as cal
-from backend import secret_store
+from backend import i18n, secret_store
 
 pytestmark = pytest.mark.usefixtures("isolated")
 NOW = datetime(2026, 12, 4, 12, 0, tzinfo=UTC)
@@ -504,3 +504,18 @@ def test_two_system_calendars_are_merged_without_duplicates(monkeypatch):
         cal.connect_system("work,home")
     cal.disconnect()
     assert cal.system_uids() == []
+
+
+def test_stale_login_message_follows_language(isolated, monkeypatch):
+    client = cal.Client(
+        "id",
+        "secret",
+        "https://accounts.google.com/o/oauth2/v2/auth",
+        "https://oauth2.googleapis.com/token",
+    )
+    uk = cal.finish_flow(client, "state", "code", "")[1]
+    assert uk == "Запит входу застарів або не належить цій панелі."
+    monkeypatch.setenv("LC_ALL", "en_US.UTF-8")
+    i18n.reset_cache()
+    en = cal.finish_flow(client, "state", "code", "")[1]
+    assert en == "The sign-in request is outdated or does not belong to this panel."

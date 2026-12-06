@@ -2,6 +2,7 @@ import struct
 from itertools import pairwise
 
 from . import hid
+from .i18n import t
 from .settings import Change, Option, Setting, validate
 
 
@@ -16,7 +17,7 @@ def dpi_values(device, index):
             step = word & 0x1FFF
             last = next(words, 0)
             if not values or not step or not values[-1] < last <= 65535:
-                raise hid.HidError("Некоректний діапазон DPI.")
+                raise hid.HidError(t("device.hid.error.dpi_range"))
             values.extend(range(values[-1] + step, last + 1, step))
         else:
             values.append(word)
@@ -34,7 +35,7 @@ def mouse_controls(device, features):
                 controls.append(
                     Setting(
                         key="dpi",
-                        label="Чутливість сенсора",
+                        label=t("device.hid.setting.dpi"),
                         kind="range",
                         value=actual,
                         minimum=values[0],
@@ -47,7 +48,7 @@ def mouse_controls(device, features):
                 controls.append(
                     Setting(
                         key="dpi",
-                        label="Чутливість сенсора",
+                        label=t("device.hid.setting.dpi"),
                         kind="choice",
                         value=actual,
                         options=[Option(value=v, label=str(v)) for v in values],
@@ -58,19 +59,19 @@ def mouse_controls(device, features):
         controls.append(
             Setting(
                 key="ratchet",
-                label="Режим коліщатка",
+                label=t("device.hid.setting.wheel_mode"),
                 kind="choice",
                 value=mode,
                 options=[
-                    Option(value=2, label="Тріскачка"),
-                    Option(value=1, label="Вільне обертання"),
+                    Option(value=2, label=t("device.hid.scroll.ratchet")),
+                    Option(value=1, label=t("device.hid.scroll.free")),
                 ],
             )
         )
         controls.append(
             Setting(
                 key="threshold",
-                label="Поріг SmartShift",
+                label=t("device.hid.setting.threshold"),
                 kind="range",
                 minimum=1,
                 maximum=50,
@@ -84,7 +85,7 @@ def mouse_controls(device, features):
             controls.append(
                 Setting(
                     key="wheel_reverse",
-                    label="Зворотний напрямок основного коліщатка",
+                    label=t("device.hid.setting.wheel_reverse"),
                     kind="switch",
                     value=int(bool(flags & 4)),
                 )
@@ -92,7 +93,7 @@ def mouse_controls(device, features):
         controls.append(
             Setting(
                 key="wheel_high",
-                label="Висока роздільність коліщатка",
+                label=t("device.hid.setting.wheel_high"),
                 kind="switch",
                 value=int(bool(flags & 2)),
             )
@@ -101,7 +102,7 @@ def mouse_controls(device, features):
         controls.append(
             Setting(
                 key="thumb_reverse",
-                label="Зворотний напрямок бічного коліщатка",
+                label=t("device.hid.setting.thumb_reverse"),
                 kind="switch",
                 value=device.request(index, 1)[1] & 1,
             )
@@ -119,7 +120,7 @@ def keyboard_controls(device, features):
         controls.append(
             Setting(
                 key="fn_swap",
-                label="Мультимедійні функції на F1–F12",
+                label=t("device.hid.setting.fn_swap"),
                 kind="switch",
                 value=device.request(index, 0, host)[1] & 1,
             )
@@ -128,17 +129,17 @@ def keyboard_controls(device, features):
         enabled, options, supported, _, level, hands_out, hands_in, power = struct.unpack_from(
             "<BBBHBHHH", device.request(index)
         )
-        labels = [Option(value=255, label="Вимкнено")]
+        labels = [Option(value=255, label=t("device.hid.option.off"))]
         if supported & 8:
-            labels.append(Option(value=1, label="Автоматично"))
+            labels.append(Option(value=1, label=t("device.hid.option.auto")))
         if supported & 32:
-            labels.append(Option(value=3, label="Вручну"))
+            labels.append(Option(value=3, label=t("device.hid.option.manual")))
         mode = (options >> 3) & 3 if enabled else 255
         if len(labels) > 1 and mode in {item.value for item in labels}:
             controls.append(
                 Setting(
                     key="backlight",
-                    label="Підсвічування",
+                    label=t("device.hid.setting.backlight"),
                     kind="choice",
                     value=mode,
                     options=labels,
@@ -149,7 +150,7 @@ def keyboard_controls(device, features):
             controls.append(
                 Setting(
                     key="light_level",
-                    label="Рівень ручного підсвічування",
+                    label=t("device.hid.setting.light_level"),
                     kind="range",
                     value=level,
                     maximum=levels - 1,
@@ -165,13 +166,13 @@ def keyboard_controls(device, features):
                 minimum=5,
                 maximum=600,
                 step=5,
-                unit="с",
+                unit=t("device.hid.unit.seconds"),
                 disabled=mode == 255,
             )
             for key, label, seconds in (
-                ("backlight_hands_out", "Вимкнути підсвічування після відходу рук", hands_out),
-                ("backlight_hands_in", "Тримати підсвічування, коли руки поруч", hands_in),
-                ("backlight_power", "Затримка при живленні від USB", power),
+                ("backlight_hands_out", t("device.hid.setting.hands_out"), hands_out),
+                ("backlight_hands_in", t("device.hid.setting.hands_in"), hands_in),
+                ("backlight_power", t("device.hid.setting.power"), power),
             )
         )
     return controls
@@ -223,7 +224,7 @@ def apply(device, features, change):
         )
         device.request(index, 1, data)
     else:
-        raise ValueError("Невідомий параметр HID++.")
+        raise ValueError(t("device.hid.error.unknown_setting"))
 
 
 def settings(kind: str, change: Change | None):
@@ -245,6 +246,6 @@ def settings(kind: str, change: Change | None):
                         apply(device, features, change)
                         controls = build(device, features)
                 except (IndexError, struct.error) as error:
-                    raise hid.HidError("Пристрій повернув неповну відповідь HID++.") from error
+                    raise hid.HidError(t("device.hid.error.incomplete_reply")) from error
                 return controls
-    raise hid.HidError("Пристрій Bolt недоступний. Оновіть список пристроїв.")
+    raise hid.HidError(t("api.button.bolt_unavailable"))

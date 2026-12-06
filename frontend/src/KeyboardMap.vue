@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { t } from './i18n'
 
 const props = defineProps<{ keyId: string }>()
 
@@ -40,7 +41,7 @@ const keys = computed(() => rows.flatMap((row, r) => {
 </script>
 
 <template>
-  <svg class="keyboard-map" viewBox="0 0 407 144" role="img" :aria-label="'Розташування клавіші на клавіатурі: ' + keyId">
+  <svg class="keyboard-map" viewBox="0 0 407 144" role="img" :aria-label="t('keys.map.label', { key: keyId })">
     <g v-for="(key, i) in keys" :key="i" :class="{ on: key.on, dim: !key.id }">
       <rect :x="key.x" :y="key.y" :width="key.w" height="20" rx="3" />
       <text :x="key.x + key.w / 2" :y="key.y + 13" text-anchor="middle">{{ key.label }}</text>

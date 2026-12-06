@@ -1,0 +1,71 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { catalogs, detect, setLanguage, t } from '../src/i18n/index.ts'
+
+const CYRILLIC = /[А-Яа-яІіЇїЄєҐґ]/
+const PLACEHOLDER = /\{(\w+)\}/g
+const MIGRATED_FILES: string[] = [
+  'App.vue', 'devices.ts', 'battery.ts', 'calendar.ts', 'CalendarPanel.vue', 'CameraPreview.vue',
+  'useButtonAssignments.ts', 'button-draft.ts',
+  'action-guide-catalog.ts', 'control-catalog.ts', 'ActionGuide.vue', 'key-names.ts', 'KeyboardMap.vue',
+  'ControlScheme.vue', 'ButtonLocator.vue',
+  'ButtonsPanel.vue', 'SettingsPanel.vue', 'EqSlider.vue', 'UiSelect.vue'
+]
+
+const placeholders = (text: string) => [...text.matchAll(PLACEHOLDER)].map(m => m[1]).sort()
+
+test('uk and en catalogs have equal keys and placeholders', () => {
+  const uk = Object.keys(catalogs.uk).sort()
+  assert.deepEqual(Object.keys(catalogs.en).sort(), uk)
+  for (const key of uk) {
+    assert.deepEqual(placeholders(catalogs.en[key]), placeholders(catalogs.uk[key]), key)
+  }
+})
+
+test('en values contain no Cyrillic except the language name', () => {
+  const bad = Object.entries(catalogs.en)
+    .filter(([key, value]) => key !== 'language.uk' && CYRILLIC.test(value))
+  assert.deepEqual(bad, [])
+})
+
+test('t falls back to en, then to the key, and substitutes params', () => {
+  catalogs.en['test.onlyEn'] = 'Only {name}'
+  try {
+    setLanguage('uk')
+    assert.equal(t('test.onlyEn', { name: 'x' }), 'Only x')
+    assert.equal(t('test.onlyEn'), 'Only {name}')
+    assert.equal(t('test.nowhere'), 'test.nowhere')
+  } finally {
+    delete catalogs.en['test.onlyEn']
+  }
+})
+
+test('detect maps uk* to uk and everything else to en', () => {
+  assert.equal(detect('uk-UA'), 'uk')
+  assert.equal(detect('en-US'), 'en')
+  assert.equal(detect(''), 'en')
+})
+
+test('setLanguage updates document.title and lang', () => {
+  const fake = { title: '', documentElement: { lang: '' } }
+  Object.assign(globalThis, { document: fake })
+  try {
+    setLanguage('en')
+    assert.equal(fake.title, catalogs.en['app.title'])
+    assert.equal(fake.documentElement.lang, 'en')
+  } finally {
+    delete (globalThis as { document?: unknown }).document
+    setLanguage('uk')
+  }
+})
+
+test('no hardcoded text in migrated files', () => {
+  for (const file of MIGRATED_FILES) {
+    const source = readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8')
+      .replace(/<!--[\s\S]*?-->/g, '')
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/(^|[^:])\/\/.*$/gm, '$1')
+    assert.doesNotMatch(source, CYRILLIC, file)
+  }
+})

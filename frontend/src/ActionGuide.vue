@@ -9,6 +9,7 @@ import { useDevices } from './devices'
 import ButtonLocator from './ButtonLocator.vue'
 import KeyboardMap from './KeyboardMap.vue'
 import { keyHint, keyId, keyName } from './key-names'
+import { language, t } from './i18n'
 import { assignmentErrors, useButtonAssignments } from './useButtonAssignments'
 
 const props = defineProps<{ query: string }>()
@@ -20,9 +21,16 @@ const context = (requestedDevice === 'mouse' || requestedDevice === 'keyboard') 
 const requestedCid = params.get('cid')
 const focusCid = ref(context && requestedCid && Object.hasOwn(recipeCatalog[context], requestedCid) ? requestedCid : null)
 const inventory = useDevices()
-const labels = { mouse: 'Миша', keyboard: 'Клавіатура' }
+const labels = {
+  get mouse() { return t('guide.device.mouse') },
+  get keyboard() { return t('guide.device.keyboard') }
+}
 const filters = ['all', 'mouse', 'keyboard'] as const
-const filterLabels = { all: 'Усі', ...labels }
+const filterLabels = {
+  get all() { return t('guide.filter.all') },
+  get mouse() { return labels.mouse },
+  get keyboard() { return labels.keyboard }
+}
 const filter = ref<typeof filters[number]>(context ?? 'all')
 const search = ref('')
 const searchField = ref<HTMLInputElement>()
@@ -68,10 +76,10 @@ function clearSearch() {
   searchField.value?.focus()
 }
 function describe(action?: Action) {
-  if (!action) return 'Немає даних'
+  if (!action) return t('guide.noData')
   if (action.kind === 'command') {
     const [path, ...args] = action.argv
-    return [path, ...args.map((arg, i) => `Аргумент ${i + 1}: ${arg}`)].join(' · ')
+    return [path, ...args.map((arg, i) => t('guide.argument', { n: i + 1, value: arg }))].join(' · ')
   }
   return actionSummary(action)
 }
@@ -88,7 +96,8 @@ function setTip(id: string, open: boolean) {
   else if (openTip.value === id) openTip.value = null
 }
 const recipes = computed(() => {
-  const needle = search.value.trim().toLocaleLowerCase('uk-UA')
+  const locale = language.value === 'uk' ? 'uk-UA' : 'en-GB'
+  const needle = search.value.trim().toLocaleLowerCase(locale)
   return Object.fromEntries(sections.map(({ device }) => [
     device,
     filter.value !== 'all' && filter.value !== device ? [] : Object.entries(recipeCatalog[device])
@@ -96,7 +105,7 @@ const recipes = computed(() => {
       .map(([cid, list]) => ({
         cid,
         items: list.filter(recipe => !needle || [recipe.title, recipe.description, describe(recipe.action), cid]
-          .some(text => text.toLocaleLowerCase('uk-UA').includes(needle)))
+          .some(text => text.toLocaleLowerCase(locale).includes(needle)))
       }))
       .filter(group => group.items.length)
   ])) as Record<Device, { cid: string; items: GuideRecipe[] }[]>
@@ -110,25 +119,25 @@ onMounted(() => {
 <template>
   <header class="screen-title guide-title">
     <div>
-      <a v-if="focusCid && context" class="nav-button back" :href="'#' + context + '/buttons'">← До кнопок</a>
-      <h1>Довідник дій</h1><p class="muted">Рецепти для кнопок, що вже є</p></div>
+      <a v-if="focusCid && context" class="nav-button back" :href="'#' + context + '/buttons'">{{ t('guide.backToButtons') }}</a>
+      <h1>{{ t('app.nav.guide') }}</h1><p class="muted">{{ t('guide.subtitle') }}</p></div>
   </header>
   <div v-if="!focusCid" class="guide-search">
-    <input ref="searchField" v-model="search" type="search" aria-label="Пошук рецептів"
-      placeholder="Пошук: вкладка, звук, знімок…" />
+    <input ref="searchField" v-model="search" type="search" :aria-label="t('guide.search.label')"
+      :placeholder="t('guide.search.placeholder')" />
   </div>
   <p v-if="focusCid" class="focus-note" role="status">
-    Показано рецепти лише для вибраної кнопки.
-    <button type="button" class="refresh" @click="focusCid = null">Показати всі кнопки</button>
+    {{ t('guide.focus.note') }}
+    <button type="button" class="refresh" @click="focusCid = null">{{ t('guide.focus.showAll') }}</button>
   </p>
-  <div v-if="!focusCid" class="guide-filters" role="group" aria-label="Пристрій">
+  <div v-if="!focusCid" class="guide-filters" role="group" :aria-label="t('guide.device.group')">
     <button v-for="item in filters" :key="item" type="button" :aria-pressed="filter === item" @click="filter = item">
       {{ filterLabels[item] }}
     </button>
   </div>
   <div v-if="noResults" class="panel guide-empty" role="status">
-    Рецептів не знайдено
-    <button class="refresh" type="button" @click="clearSearch">Очистити пошук</button>
+    {{ t('guide.empty') }}
+    <button class="refresh" type="button" @click="clearSearch">{{ t('guide.search.clear') }}</button>
   </div>
   <section v-for="section in sections" v-show="!focusCid || section.device === context" :key="section.device" :data-device="section.device" class="model">
     <h2 class="section-title">
@@ -142,26 +151,25 @@ onMounted(() => {
     <div v-show="expanded[section.device] && (filter === 'all' || filter === section.device)" :id="'recipes-' + section.device" class="recipe-list">
       <p v-if="!focusCid" class="model-note">{{ modelNotes[section.device] }}</p>
       <p v-if="section.state.page?.warning" class="notice">{{ section.state.page.warning }}</p>
-      <p v-if="section.state.page?.injection === 'denied'" class="notice">Введення клавіш недоступне.
-        Комбінації клавіш і медіаклавіші можна зберегти. Стандартна дія, файл стільниці й команда працюють незалежно від віртуальної клавіатури.</p>
-      <p v-else-if="section.state.page?.injection === 'ready'">Введення клавіш доступне.</p>
+      <p v-if="section.state.page?.injection === 'denied'" class="notice">{{ t('guide.injection.denied') }}</p>
+      <p v-else-if="section.state.page?.injection === 'ready'">{{ t('guide.injection.ready') }}</p>
       <p v-if="section.state.page?.unavailable" role="status" class="notice">{{ section.state.page.unavailable }}</p>
       <div v-if="section.error" role="alert" class="notice">{{ assignmentErrors[section.error] }}
-        <button v-if="section.error === 'read'" type="button" class="refresh" @click="section.read">Спробувати ще</button>
+        <button v-if="section.error === 'read'" type="button" class="refresh" @click="section.read">{{ t('app.retry') }}</button>
       </div>
-      <p v-if="section.savedCid" role="status" class="action-result">Збережено</p>
+      <p v-if="section.savedCid" role="status" class="action-result">{{ t('guide.saved') }}</p>
       <section v-for="group in recipes[section.device]" :key="group.cid" :data-cid-group="group.cid" class="button-group">
         <h3 class="group-title"><ButtonLocator :device="section.device" :cid="group.cid" :owner="labels[section.device]" /></h3>
         <p class="group-explain">{{ explain(section.device, group.cid) }}</p>
         <template v-for="recipe in group.items" :key="group.cid + recipe.title">
         <article :data-cid="group.cid" class="recipe">
           <header><h4>{{ recipe.title }}</h4></header>
-          <p class="proposal"><span class="sr-only">Запропонована дія: </span>{{ describe(recipe.action) }}</p>
-          <ul v-if="chordKeys(recipe.action).length" class="key-names" aria-label="Клавіші комбінації">
+          <p class="proposal"><span class="sr-only">{{ t('guide.proposed') }}</span>{{ describe(recipe.action) }}</p>
+          <ul v-if="chordKeys(recipe.action).length" class="key-names" :aria-label="t('guide.chordKeys')">
             <li v-for="key in chordKeys(recipe.action)" :key="key.id"
               @mouseenter="setTip(group.cid + recipe.title + key.id, true)" @mouseleave="setTip(group.cid + recipe.title + key.id, false)">
               <kbd>{{ key.name }}</kbd>
-              <button type="button" class="key-info" :aria-label="'Де на клавіатурі: ' + key.name"
+              <button type="button" class="key-info" :aria-label="t('guide.keyWhere', { name: key.name })"
                 :aria-expanded="openTip === group.cid + recipe.title + key.id" :aria-describedby="'tip-' + group.cid + recipe.title + key.id"
                 @click="setTip(group.cid + recipe.title + key.id, true)"
                 @focus="setTip(group.cid + recipe.title + key.id, true)" @blur="setTip(group.cid + recipe.title + key.id, false)"
@@ -174,32 +182,32 @@ onMounted(() => {
           </ul>
           <p>{{ recipe.description }}</p>
           <p v-if="recipe.note" class="caution">{{ recipe.note }}</p>
-          <p v-if="section.current(group.cid)">Поточна дія: {{ describe(section.current(group.cid)) }}</p>
+          <p v-if="section.current(group.cid)">{{ t('guide.current', { action: describe(section.current(group.cid)) }) }}</p>
           <template v-if="sameAction(section.current(group.cid), recipe.action)">
-            <p>Уже призначено</p>
+            <p>{{ t('guide.assigned') }}</p>
             <template v-if="section.mayReset(group.cid, recipe.action)">
-              <p>Скидання поверне штатну поведінку кнопки.</p>
-              <button type="button" class="refresh" @click="section.reset(group.cid, recipe.action)">Повернути стандартну дію</button>
+              <p>{{ t('guide.resetNote') }}</p>
+              <button type="button" class="refresh" @click="section.reset(group.cid, recipe.action)">{{ t('guide.reset') }}</button>
             </template>
           </template>
           <template v-else>
-            <p v-if="section.current(group.cid) && section.current(group.cid)?.kind !== 'default'">Рецепт замінить поточну власну дію цієї кнопки.</p>
+            <p v-if="section.current(group.cid) && section.current(group.cid)?.kind !== 'default'">{{ t('guide.replaces') }}</p>
             <button type="button" class="refresh" :disabled="!section.available(group.cid)"
-              @click="section.apply(group.cid, recipe.action)">Застосувати</button>
+              @click="section.apply(group.cid, recipe.action)">{{ t('guide.apply') }}</button>
           </template>
         </article>
         </template>
       </section>
     </div>
   </section>
-  <h2 class="section-title">{{ focusCid ? "Про вибраний вид дії" : "Види дій" }}</h2>
+  <h2 class="section-title">{{ focusCid ? t('guide.types.focused') : t('guide.types.all') }}</h2>
   <section class="action-types">
     <div class="card-grid">
       <article v-for="(card, type) in actionCards" v-show="!focusCid || type === kind" :key="type" class="guide-card">
         <h3 :id="'action-card-' + type" tabindex="-1">{{ card.title }}</h3>
         <p>{{ card.result }}</p>
         <p>{{ card.useCase }}</p>
-        <p><strong>Приклад.</strong> {{ card.example }}</p>
+        <p><strong>{{ t('guide.example') }}</strong> {{ card.example }}</p>
         <p class="caution">{{ card.caution }}</p>
       </article>
     </div>

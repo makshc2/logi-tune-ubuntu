@@ -5,6 +5,9 @@ import { chordLabel, evdevCodes } from '../src/evdev-codes.ts'
 import {
   actionSummary, buttonCountLabel, confidence, explain, located, side, viewFor
 } from '../src/control-catalog.ts'
+import { setLanguage } from '../src/i18n/index.ts'
+
+setLanguage('uk')
 
 test('test_mouse_explanations', () => {
   assert.equal(explain('mouse', '0052'),
@@ -215,4 +218,21 @@ test('test_key_names', async () => {
   assert.equal(keyName('Digit5'), '5')
   assert.ok(keyHint('MetaLeft'))
   for (const id of Object.keys(evdevCodes)) assert.notEqual(keyName(id), '')
+})
+
+test('english slice has no Cyrillic', async () => {
+  const { keyName, keyHint } = await import('../src/key-names.ts')
+  const cyrillic = /[А-Яа-яІіЇїЄєҐґ]/
+  setLanguage('en')
+  try {
+    assert.equal(explain('mouse', '0053'), 'Step back in the browser or a document.')
+    for (const card of Object.values(actionCards)) {
+      for (const text of Object.values(card)) assert.doesNotMatch(text, cyrillic)
+    }
+    assert.doesNotMatch(keyName('MetaLeft'), cyrillic)
+    assert.doesNotMatch(keyName('Space'), cyrillic)
+    assert.equal(keyHint('MetaLeft'), 'The key with the system logo (Windows), to the left of the space bar.')
+  } finally {
+    setLanguage('uk')
+  }
 })

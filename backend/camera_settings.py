@@ -5,7 +5,8 @@ import tempfile
 import threading
 from pathlib import Path
 
-from .camera import CONTROL, LABELS, capture_node, controls, ioctl, menu_value
+from .camera import CONTROL, LABEL_KEYS, capture_node, controls, ioctl, menu_value
+from .i18n import t
 from .settings import Change, Option, Setting, validate
 from .usb import usb_devices
 
@@ -15,14 +16,14 @@ _lock = threading.Lock()
 def camera_usb():
     devices = usb_devices("08e5")
     if not devices:
-        raise ValueError("Вебкамеру C920 від’єднано.")
+        raise ValueError(t("device.camera.error.c920_disconnected"))
     return devices[0]
 
 
 def editors(fd):
     result = []
     for c in controls(fd):
-        if c.id not in LABELS or c.value is None or c.flags & 4:
+        if c.id not in LABEL_KEYS or c.value is None or c.flags & 4:
             continue
         kind = {1: "range", 2: "switch", 3: "choice", 9: "choice"}[c.kind]
         options = []
@@ -91,7 +92,10 @@ def reset_defaults():
         pending = [
             c
             for c in sorted(controls(fd), key=lambda c: c.kind not in {2, 3, 9})
-            if c.id in LABELS and c.value is not None and not c.flags & 4 and c.default is not None
+            if c.id in LABEL_KEYS
+            and c.value is not None
+            and not c.flags & 4
+            and c.default is not None
         ]
         # Switches and menus go first: automatic modes lock the manual controls behind them.
         for _ in range(3):
@@ -107,7 +111,9 @@ def reset_defaults():
                 break
             pending = failed
         else:
-            raise ValueError("Не вдалося скинути: " + ", ".join(c.name for c in failed) + ".")
+            raise ValueError(
+                t("device.camera.error.reset_failed", names=", ".join(c.name for c in failed))
+            )
         result = editors(fd)
         for item in result:
             remember(item.key, item.value)

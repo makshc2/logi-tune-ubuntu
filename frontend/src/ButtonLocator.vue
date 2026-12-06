@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { t } from './i18n'
 import mouseTop from './assets/schemes/mx-master-3s-top.svg?raw'
 import mouseLeft from './assets/schemes/mx-master-3s-left.svg?raw'
 import keyboardTop from './assets/schemes/mx-keys-s-top.svg?raw'
@@ -27,7 +28,7 @@ const found = computed(() => {
 <template>
   <span class="locator" @mouseenter="open = true" @mouseleave="open = false">
     {{ owner }} · <template v-if="found">{{ found.name }}</template><code v-else>{{ cid }}</code>
-    <button v-if="found" type="button" class="locator-info" :aria-label="'Де на пристрої: ' + found.name"
+    <button v-if="found" type="button" class="locator-info" :aria-label="t('locator.label', { name: found.name })"
       :aria-expanded="open" :aria-describedby="uid" @click="open = true" @focus="open = true" @blur="open = false"
       @keydown.esc="open = false">i</button>
     <span v-if="open && found" :id="uid" role="tooltip" class="locator-tip">

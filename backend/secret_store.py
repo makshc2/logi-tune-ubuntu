@@ -1,6 +1,8 @@
 import subprocess
 from pathlib import Path
 
+from .i18n import t
+
 HELPER = Path(__file__).with_name("secret_helper.py")
 PYTHON = "/usr/bin/python3"
 TIMEOUT = 60
@@ -21,13 +23,11 @@ def run(action: str, secret: str = "", kind: str = "refresh-token") -> str | Non
             check=False,
         )
     except (OSError, subprocess.TimeoutExpired) as error:
-        raise SecretStoreError("Сховище секретів сеансу недоступне.") from error
+        raise SecretStoreError(t("api.secret.unavailable")) from error
     if result.returncode == 3:
         return None
     if result.returncode != 0:
-        raise SecretStoreError(
-            "Сховище секретів сеансу відхилило операцію. Розблокуйте GNOME Keyring."
-        )
+        raise SecretStoreError(t("api.secret.rejected"))
     return result.stdout
 
 

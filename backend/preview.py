@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from .camera import capture_node
 from .camera_settings import camera_usb
 from .dock import run
+from .i18n import t
 
 
 def source_name():
@@ -22,7 +23,7 @@ def source_name():
                 and props.get("api.v4l2.path") == str(path)
             ):
                 return props["node.name"]
-    raise ValueError("Спільний відеовузол C920 у PipeWire недоступний.")
+    raise ValueError(t("device.camera.error.pipewire_node"))
 
 
 async def stop(process):
@@ -43,7 +44,7 @@ async def frame(reader):
     header = await reader.readuntil(b"\r\n\r\n")
     size = re.search(rb"Content-Length: (\d+)\r\n", header)
     if not size or not 0 < int(size[1]) < 2_000_000:
-        raise ValueError("Некоректний відеокадр.")
+        raise ValueError(t("device.camera.error.bad_frame"))
     jpeg = await reader.readexactly(int(size[1]))
     return header + jpeg
 
@@ -115,9 +116,7 @@ async def preview(media_type="multipart/x-mixed-replace; boundary=logiframe"):
         if process:
             await stop(process)
         message = (
-            str(error)
-            if isinstance(error, ValueError)
-            else "C920 зайнята іншою програмою або відеопотік недоступний."
+            str(error) if isinstance(error, ValueError) else t("device.camera.error.stream_busy")
         )
         return JSONResponse({"unavailable": message})
 

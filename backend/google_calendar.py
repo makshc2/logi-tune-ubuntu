@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from . import ical_feed, secret_store
+from .i18n import t
 
 log = logging.getLogger(__name__)
 
@@ -127,16 +128,14 @@ def load_client(path: Path | None = None) -> Client:
         status = path.stat()
         raw = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError as error:
-        raise NotConfigured(
-            f"Немає файлу {path}. Створіть OAuth-клієнт за інструкцією docs/calendar-google.md."
-        ) from error
+        raise NotConfigured(t("api.calendar.oauth_missing", path=path)) from error
     except (OSError, ValueError) as error:
-        raise NotConfigured("Файл OAuth-клієнта Google не вдалося прочитати.") from error
+        raise NotConfigured(t("api.calendar.oauth_unreadable")) from error
     if status.st_mode & 0o077:
-        raise NotConfigured(f"Файл {path} доступний іншим користувачам. Виконайте chmod 600.")
+        raise NotConfigured(t("api.calendar.oauth_permissions", path=path))
     section = raw.get("installed") if isinstance(raw, dict) else None
     if not isinstance(section, dict):
-        raise NotConfigured("Потрібен OAuth-клієнт типу «Комп’ютерний застосунок» (Desktop app).")
+        raise NotConfigured(t("api.calendar.oauth_type"))
     try:
         client = Client(
             section["client_id"],
@@ -145,13 +144,13 @@ def load_client(path: Path | None = None) -> Client:
             section["token_uri"],
         )
     except KeyError as error:
-        raise NotConfigured("У файлі OAuth-клієнта бракує обов’язкових полів.") from error
+        raise NotConfigured(t("api.calendar.oauth_fields")) from error
     if not (trusted(client.auth_uri, AUTH_HOSTS) and trusted(client.token_uri, TOKEN_HOSTS)):
-        raise NotConfigured("Файл OAuth-клієнта вказує на неочікувані адреси Google.")
+        raise NotConfigured(t("api.calendar.oauth_hosts"))
     if not client.client_id or not all(
         isinstance(v, str) for v in (client.client_id, client.client_secret)
     ):
-        raise NotConfigured("Файл OAuth-клієнта пошкоджений.")
+        raise NotConfigured(t("api.calendar.oauth_corrupt"))
     return client
 
 
@@ -169,7 +168,7 @@ def http_get(url: str, headers: dict[str, str]) -> dict[str, Any]:
 
 def send(request: urllib.request.Request) -> dict[str, Any]:
     if not trusted(request.full_url, TOKEN_HOSTS | AUTH_HOSTS | {"www.googleapis.com"}):
-        raise CalendarError("Запит до неочікуваної адреси заблоковано.")
+        raise CalendarError(t("api.calendar.blocked_host"))
     try:
         with urllib.request.urlopen(request, timeout=HTTP_TIMEOUT) as response:
             data = response.read(2_000_000)
@@ -181,11 +180,11 @@ def send(request: urllib.request.Request) -> dict[str, Any]:
         payload["http_status"] = error.code
         return payload
     except (urllib.error.URLError, TimeoutError, OSError) as error:
-        raise CalendarError("Немає зв’язку з Google. Перевірте мережу.") from error
+        raise CalendarError(t("api.calendar.offline")) from error
     try:
         return json.loads(data) if data else {}
     except ValueError as error:
-        raise CalendarError("Google повернув неочікувану відповідь.") from error
+        raise CalendarError(t("api.calendar.bad_reply")) from error
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -222,21 +221,19 @@ def feed_account(url: str) -> str:
 
 def http_text(url: str) -> str:
     if not valid_feed_url(url):
-        raise CalendarError("Адреса не схожа на секретну адресу iCal Google Календаря.")
+        raise CalendarError(t("api.calendar.ical_address"))
     opener = urllib.request.build_opener(NoRedirect)
     try:
         with opener.open(url, timeout=HTTP_TIMEOUT) as response:
             data = response.read(ICAL_LIMIT + 1)
     except urllib.error.HTTPError as error:
         if error.code in (301, 302, 303, 307, 308, 400, 401, 403, 404, 410):
-            raise CalendarError(
-                "Google не прийняв адресу календаря. Скопіюйте її знову або скиньте секретну адресу."
-            ) from None
-        raise CalendarError(f"Google Календар повернув помилку {error.code}.") from None
+            raise CalendarError(t("api.calendar.address_rejected")) from None
+        raise CalendarError(t("api.calendar.http_error", code=error.code)) from None
     except (urllib.error.URLError, TimeoutError, OSError):
-        raise CalendarError("Немає зв’язку з Google. Перевірте мережу.") from None
+        raise CalendarError(t("api.calendar.offline")) from None
     if len(data) > ICAL_LIMIT:
-        raise CalendarError("Календар завеликий для читання.")
+        raise CalendarError(t("api.calendar.too_large"))
     return data.decode("utf-8", errors="replace")
 
 
@@ -257,14 +254,11 @@ def fetch_feed(url: str, now: datetime | None = None, get=http_text) -> Snapshot
     except ical_feed.FeedError as error:
         raise CalendarError(str(error)) from None
     if ical_feed.is_busy_only(text):
-        raise CalendarError(
-            "Адреса iCal віддає лише зайнятість («Busy») без назв і посилань на дзвінки. "
-            "Так приєднатися до зустрічі неможливо: виберіть системний календар або вхід через OAuth-клієнт Google."
-        )
+        raise CalendarError(t("api.calendar.busy_only"))
     meetings = [
         Meeting(
             item["id"],
-            (item["summary"] or "Без назви")[:200],
+            (item["summary"] or t("api.calendar.untitled"))[:200],
             item["start"],
             item["end"],
             find_link(item),
@@ -281,7 +275,7 @@ def connect_feed(url: str, get=http_text) -> None:
     global _feed, _snapshot, _access
     url = url.strip()
     if not valid_feed_url(url):
-        raise CalendarError("Адреса не схожа на секретну адресу iCal Google Календаря.")
+        raise CalendarError(t("api.calendar.ical_address"))
     fetch_feed(url, get=get)
     secret_store.store_ical(url)
     write_pref("system_uid", "")
@@ -313,10 +307,11 @@ def authorization_url(client: Client, redirect_uri: str, state: str, verifier: s
     return f"{client.auth_uri}?{query}"
 
 
-PAGE = (
-    "<!doctype html><meta charset=utf-8><title>Панель Logitech</title>"
-    "<p style='font:18px sans-serif;margin:3em auto;max-width:30em'>{}</p>"
-)
+def page_html(message: str) -> str:
+    return (
+        f"<!doctype html><meta charset=utf-8><title>{html.escape(t('api.calendar.page_title'))}</title>"
+        f"<p style='font:18px sans-serif;margin:3em auto;max-width:30em'>{html.escape(message)}</p>"
+    )
 
 
 def make_handler(on_callback):
@@ -328,7 +323,7 @@ def make_handler(on_callback):
                 query.get("code", [""])[0],
                 query.get("error", [""])[0],
             )
-            body = PAGE.format(html.escape(message)).encode()
+            body = page_html(message).encode()
             self.send_response(200 if ok else 400)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
@@ -382,12 +377,12 @@ def finish_flow(client: Client, state: str, code: str, error: str, post=http_pos
     with _lock:
         flow = _flow
         if flow is None or not hmac.compare_digest(flow.state, state):
-            return False, "Запит входу застарів або не належить цій панелі."
+            return False, t("api.calendar.login_stale")
         _flow = None
         close_flow(flow)
     if error or not code:
-        flow.result = "Вхід скасовано."
-        return False, "Вхід скасовано. Поверніться до панелі й спробуйте ще раз."
+        flow.result = t("api.calendar.login_cancelled")
+        return False, t("api.calendar.login_cancelled_return")
     try:
         tokens = post(
             client.token_uri,
@@ -403,16 +398,16 @@ def finish_flow(client: Client, state: str, code: str, error: str, post=http_pos
         refresh = tokens.get("refresh_token")
         access = tokens.get("access_token")
         if not refresh or not access or SCOPE not in str(tokens.get("scope", "")).split():
-            raise CalendarError("Google не надав доступ лише до читання подій календаря.")
+            raise CalendarError(t("api.calendar.scope_missing"))
         secret_store.store(refresh)
         write_pref("system_uid", "oauth")
     except (CalendarError, OSError) as failure:
         log.warning("Підключення календаря не вдалося (%s)", type(failure).__name__)
-        return False, f"Не вдалося завершити вхід: {failure}"
+        return False, t("api.calendar.signin_failed", reason=failure)
     with _lock:
         _access = (access, time.monotonic() + int(tokens.get("expires_in", 3600)) - 60)
         _snapshot = None
-    return True, "Google Календар підключено. Поверніться до панелі Logitech."
+    return True, t("api.calendar.login_done")
 
 
 def access_token(client: Client, post=http_post, *, force: bool = False) -> str:
@@ -422,7 +417,7 @@ def access_token(client: Client, post=http_post, *, force: bool = False) -> str:
             return _access[0]
         refresh = secret_store.lookup()
         if not refresh:
-            raise NotConnected("Календар не підключено.")
+            raise NotConnected(t("api.calendar.not_connected"))
         reply = post(
             client.token_uri,
             {
@@ -435,11 +430,9 @@ def access_token(client: Client, post=http_post, *, force: bool = False) -> str:
         if reply.get("error") == "invalid_grant":
             secret_store.clear()
             _access = None
-            raise NotConnected(
-                "Доступ до календаря скасовано або застарів. Підключіть календар знову."
-            )
+            raise NotConnected(t("api.calendar.access_revoked"))
         if not reply.get("access_token"):
-            raise CalendarError("Google не оновив доступ до календаря.")
+            raise CalendarError(t("api.calendar.refresh_failed"))
         _access = (
             reply["access_token"],
             time.monotonic() + int(reply.get("expires_in", 3600)) - 60,
@@ -497,7 +490,7 @@ def parse_events(payload: dict[str, Any]) -> list[Meeting]:
         meetings.append(
             Meeting(
                 str(event["id"]),
-                str(event.get("summary") or "Без назви")[:200],
+                str(event.get("summary") or t("api.calendar.untitled"))[:200],
                 start,
                 end,
                 find_link(event),
@@ -526,9 +519,9 @@ def fetch(client: Client, now: datetime | None = None, get=http_get, post=http_p
         if status == 401 and not attempt:
             continue
         if status in (401, 403):
-            raise CalendarError("Google відмовив у доступі до календаря. Підключіть його знову.")
+            raise CalendarError(t("api.calendar.access_denied"))
         if status:
-            raise CalendarError(f"Google Календар повернув помилку {status}.")
+            raise CalendarError(t("api.calendar.http_error", code=status))
         break
     snapshot = Snapshot(str(reply.get("summary", "")), parse_events(reply))
     with _lock:
@@ -561,12 +554,12 @@ def launch(url: str, opener=subprocess.Popen) -> None:
             start_new_session=True,
         )
     except OSError as error:
-        raise CalendarError("Не вдалося відкрити браузер.") from error
+        raise CalendarError(t("api.calendar.browser_failed")) from error
 
 
 def open_link(url: str, opener=subprocess.Popen) -> None:
     if not allowed_link(url):
-        raise CalendarError("Посилання не належить підтримуваному сервісу зустрічей.")
+        raise CalendarError(t("api.calendar.link_unsupported"))
     launch(url, opener)
 
 
@@ -574,7 +567,7 @@ def connect(post=http_post, opener=subprocess.Popen) -> None:
     client = load_client()
     url = start_flow(client, post)
     if not trusted(url, AUTH_HOSTS):
-        raise CalendarError("Адреса входу Google не пройшла перевірку.")
+        raise CalendarError(t("api.calendar.auth_url_invalid"))
     launch(url, opener)
 
 
@@ -654,9 +647,7 @@ def system_query(*args: str):
         )
         return json.loads(result.stdout)
     except (OSError, subprocess.SubprocessError, ValueError) as error:
-        raise CalendarError(
-            "Системний календар недоступний. Перевірте обліковий запис GNOME."
-        ) from error
+        raise CalendarError(t("api.calendar.system_unavailable")) from error
 
 
 def system_uids() -> list[str]:
@@ -677,7 +668,7 @@ def one_system_snapshot(uid: str, now: datetime) -> Snapshot:
         [
             Meeting(
                 item["id"],
-                (item["summary"] or "Без назви")[:200],
+                (item["summary"] or t("api.calendar.untitled"))[:200],
                 item["start"],
                 item["end"],
                 find_link(item),
@@ -726,13 +717,13 @@ def refresh_system() -> bool:
 def connect_system(uid: str) -> str:
     """Connect a system calendar, keeping the system calendars connected before."""
     if "," in uid:
-        raise CalendarError("Некоректний ідентифікатор календаря.")
+        raise CalendarError(t("api.calendar.bad_uid"))
     snapshot = one_system_snapshot(uid, datetime.now(UTC))
     uids = system_uids()
     if uid not in uids:
         uids.append(uid)
     write_pref("system_uid", ",".join(uids))
-    return f"Підключено системний календар «{snapshot.account}»."
+    return t("api.calendar.system_connected", account=snapshot.account)
 
 
 def status_page(get=http_get, post=http_post, feed_get=http_text) -> dict[str, Any]:
@@ -803,7 +794,7 @@ def current_snapshot(
 ) -> Snapshot:
     uid = read_prefs().get("system_uid")
     if uid == "disabled":
-        raise NotConnected("Календар не підключено.")
+        raise NotConnected(t("api.calendar.not_connected"))
     if uid and uid != "oauth":
         return system_snapshot(uid)
     if uid != "oauth" and (url := feed_url()):
@@ -828,10 +819,10 @@ def join(
         else:
             meeting = joinable(snapshot.meetings)
         if meeting is None:
-            raise CalendarError("Найближчої зустрічі з посиланням зараз немає.")
+            raise CalendarError(t("api.calendar.no_meeting"))
     else:
         meeting = next((m for m in snapshot.meetings if m.id == event_id), None)
         if meeting is None or not meeting.link:
-            raise CalendarError("Для цієї зустрічі немає посилання на дзвінок.")
+            raise CalendarError(t("api.calendar.no_link"))
     open_link(meeting.link, opener)
     return meeting.title

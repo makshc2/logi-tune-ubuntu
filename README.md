@@ -84,6 +84,16 @@ The dock page can show meetings for the next 24 hours and open Meet, Teams or Zo
 
 This is the only part that talks to the cloud: `accounts.google.com`, `oauth2.googleapis.com` and `www.googleapis.com`; other hosts are rejected.
 
+## Language
+
+The panel, the tray indicator and the service messages support Ukrainian (`uk`) and English (`en`).
+
+- By default the language comes from `LC_ALL`, `LC_MESSAGES`, `LANGUAGE` and `LANG` (the first non-empty one; `uk*` selects Ukrainian, anything else English).
+- The **Language** selector in the panel (Auto, Українська, English) saves the choice to `$XDG_STATE_HOME/logi-tune-ubuntu/language.json` (`~/.local/state/...` by default).
+- API: `GET /api/language` returns `{"preference", "language", "supported"}`; `PUT /api/language` takes `{"preference": "auto|uk|en"}` and requires the `X-Logi-Request: 1` header.
+- The tray indicator and the GUI window pick up a change within 15 seconds.
+- To add a new text, add the key to `frontend/src/i18n/uk.ts` and `en.ts` (panel) or `backend/locales/uk.json` and `en.json` (service, tray, window). Parity tests fail when a key or placeholder is missing in one catalog.
+
 ## Security model
 
 The service listens on `127.0.0.1:8765` only and has no authentication: any local process can use it. Write requests and the camera stream require the `X-Logi-Request: 1` header, which the app window sends automatically. Do not expose the port to the network.

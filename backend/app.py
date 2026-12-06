@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 from enum import StrEnum
 from functools import partial
 from pathlib import Path
+from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exception_handlers import request_validation_exception_handler
@@ -27,12 +28,15 @@ from . import (
     dock_settings,
     google_calendar,
     hid_settings,
+    i18n,
+    language_store,
 )
 from .button_map import ButtonChange, ButtonsPage
 from .camera import read_camera
 from .dock import read_dock, repair_pcm
 from .dock_hid import DockHidError
 from .hid import HidError, read_inputs
+from .i18n import t
 from .notifications import BoltNotifications
 from .preview import preview
 from .readings import Status
@@ -112,7 +116,7 @@ class Probe:
                 result[device] = (
                     Device(id=device, **reading)
                     if reading
-                    else unavailable(device, "Пристрій від’єднано.", "offline")
+                    else unavailable(device, t("api.device.offline"), "offline")
                 )
         except (
             OSError,
@@ -124,8 +128,7 @@ class Probe:
         ) as error:
             log.warning("Помилка читання %s (%s)", ", ".join(self.devices), type(error).__name__)
             result = {
-                device: unavailable(device, "Не вдалося прочитати пристрій.")
-                for device in self.devices
+                device: unavailable(device, t("api.device.read_failed")) for device in self.devices
             }
         self.result = result
         self.updated = time.monotonic()
@@ -140,7 +143,7 @@ class Probe:
     def get(self, device: DeviceId):
         if device in self.result and time.monotonic() - self.updated < self.ttl + 5:
             return self.result[device]
-        return unavailable(device, "Триває зчитування пристрою…", "reading")
+        return unavailable(device, t("api.device.reading"), "reading")
 
 
 async def watch_inputs(probe: Probe):
@@ -203,7 +206,7 @@ app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost
 @app.exception_handler(RequestValidationError)
 async def invalid_request(request: Request, error: RequestValidationError):
     if request.method == "PUT" and request.url.path.endswith("/buttons"):
-        return JSONResponse({"detail": "Некоректне призначення кнопки."}, status_code=400)
+        return JSONResponse({"detail": t("api.button.invalid")}, status_code=400)
     return await request_validation_exception_handler(request, error)
 
 
@@ -242,7 +245,7 @@ async def calendar_page():
 async def calendar_connect(request: Request):
     def start():
         google_calendar.connect()
-        return "Завершіть вхід у браузері. Панель дочекається підтвердження."
+        return t("api.calendar.sign_in_pending")
 
     return await calendar_action(start, request)
 
@@ -268,7 +271,7 @@ async def calendar_system_connect(body: SystemCalendarRequest, request: Request)
 async def calendar_ical(body: FeedAddress, request: Request):
     def start():
         google_calendar.connect_feed(body.url)
-        return "Календар підключено за секретною адресою iCal."
+        return t("api.calendar.ical_connected")
 
     return await calendar_action(start, request)
 
@@ -277,7 +280,7 @@ async def calendar_ical(body: FeedAddress, request: Request):
 async def calendar_disconnect(request: Request):
     def stop():
         google_calendar.disconnect()
-        return "Календар відключено від панелі."
+        return t("api.calendar.disconnected")
 
     return await calendar_action(stop, request)
 
@@ -285,9 +288,36 @@ async def calendar_disconnect(request: Request):
 @app.post("/api/calendar/join")
 async def calendar_join(body: JoinRequest, request: Request):
     def start():
-        return f"Відкрито зустріч «{google_calendar.join(body.id)}»."
+        return t("api.calendar.joined", title=google_calendar.join(body.id))
 
     return await calendar_action(start, request)
+
+
+class LanguageChange(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
+    preference: Literal["auto", "uk", "en"]
+
+
+def language_state():
+    return {
+        "preference": language_store.load_preference(),
+        "language": i18n.current_language(),
+        "supported": list(i18n.SUPPORTED),
+    }
+
+
+@app.get("/api/language")
+async def language_get():
+    return language_state()
+
+
+@app.put("/api/language")
+async def language_put(body: LanguageChange, request: Request):
+    require_panel(request)
+    i18n.set_preference(body.preference)
+    for probe in {id(p): p for p in request.app.state.probes.values()}.values():
+        probe.invalidate()
+    return language_state()
 
 
 @app.get("/api/{device}")
@@ -302,7 +332,7 @@ def require_panel(request: Request):
     if request.headers.get("X-Logi-Request") != "1" or (
         origin and origin != str(request.base_url).rstrip("/")
     ):
-        raise HTTPException(403, "Команда доступна лише з локальної панелі.")
+        raise HTTPException(403, t("api.panel_only"))
 
 
 @app.post("/api/dock/repair-pcm")
@@ -315,10 +345,10 @@ async def repair(request: Request) -> RepairResult:
 
 def change_error(error):
     if isinstance(error, PermissionError):
-        return "Бракує дозволу на доступ до пристрою."
+        return t("api.device.permission")
     if isinstance(error, (ValueError, HidError, DockHidError)):
         return str(error)
-    return "Пристрій зайнятий, від’єднаний або не підтвердив операцію."
+    return t("api.device.busy")
 
 
 async def settings_page(device, request, change=None):
@@ -352,7 +382,7 @@ async def write_setting(device: DeviceId, change: Change, request: Request) -> S
 
 async def buttons_page(device: DeviceId, request: Request, change: ButtonChange | None = None):
     if device not in (DeviceId.mouse, DeviceId.keyboard):
-        raise HTTPException(404, "Цей пристрій не має кнопок для призначення.")
+        raise HTTPException(404, t("api.button.no_buttons"))
     probe = request.app.state.probes[device]
     await asyncio.shield(probe.start_if_due())
     try:
@@ -390,7 +420,7 @@ async def rename_dock(body: DockName, request: Request):
     require_panel(request)
     try:
         name = await asyncio.to_thread(dock_settings.rename, body.name)
-        return {"unavailable": None, "message": f"Назву дока змінено на «{name}»."}
+        return {"unavailable": None, "message": t("api.dock.renamed", name=name)}
     except (ValueError, OSError) as error:
         return {"unavailable": change_error(error)}
     finally:
@@ -404,7 +434,7 @@ async def test_sound(request: Request):
         await asyncio.to_thread(dock_settings.settings, test=True)
         return {
             "unavailable": None,
-            "message": "Тестовий звук відтворено через док. PCM залишився 99.",
+            "message": t("api.dock.test_sound_done"),
         }
     except (ValueError, OSError, subprocess.SubprocessError) as error:
         return {"unavailable": change_error(error)}
@@ -417,7 +447,7 @@ async def test_microphone(request: Request):
     require_panel(request)
     try:
         peak = await asyncio.to_thread(dock_settings.test_microphone)
-        return {"unavailable": None, "message": f"Мікрофон дока працює. Піковий рівень — {peak}%."}
+        return {"unavailable": None, "message": t("api.dock.microphone_ok", peak=peak)}
     except (ValueError, OSError, subprocess.SubprocessError) as error:
         return {"unavailable": change_error(error)}
 
@@ -461,6 +491,4 @@ else:
 
     @app.get("/")
     def missing_ui():
-        return PlainTextResponse(
-            "Для запуску панелі зберіть фронтенд за інструкцією у README.md.", status_code=503
-        )
+        return PlainTextResponse(t("api.ui.missing"), status_code=503)

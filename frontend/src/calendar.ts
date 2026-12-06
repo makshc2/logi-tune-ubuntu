@@ -1,6 +1,8 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { api } from './devices'
+// @ts-expect-error TS5097: node --test needs the .ts extension
+import { t } from './i18n/index.ts'
 
 export interface CalendarMeeting {
   id: string
@@ -36,7 +38,7 @@ export const useCalendar = defineStore('calendar', () => {
       const { data } = await api.get<CalendarState>('calendar', { signal })
       state.value = data
     } catch {
-      if (!signal.aborted) failure.value = 'Не вдалося зчитати стан календаря.'
+      if (!signal.aborted) failure.value = t('calendar.error.load')
     }
   }
 
@@ -50,7 +52,7 @@ export const useCalendar = defineStore('calendar', () => {
       if (data.unavailable) failure.value = data.unavailable
       else message.value = data.message ?? ''
     } catch {
-      if (!signal.aborted) failure.value = 'Команда календаря не виконана.'
+      if (!signal.aborted) failure.value = t('calendar.error.command')
     } finally {
       busy.value = false
     }
@@ -64,9 +66,9 @@ export const useCalendar = defineStore('calendar', () => {
     try {
       const { data } = await api.get('calendar/system', { signal })
       sources.value = data.calendars ?? []
-      failure.value = data.unavailable || (sources.value.length ? '' : 'Інших системних календарів не знайдено.')
+      failure.value = data.unavailable || (sources.value.length ? '' : t('calendar.error.noSystem'))
     } catch {
-      if (!signal.aborted) failure.value = 'Не вдалося прочитати список системних календарів.'
+      if (!signal.aborted) failure.value = t('calendar.error.listSystem')
     }
   }
   async function connectSystem(uid: string, signal: AbortSignal) {

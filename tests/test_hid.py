@@ -1,6 +1,8 @@
+import re
+
 import pytest
 
-from backend import hid
+from backend import hid, i18n
 from backend.notifications import matches_notification
 
 BATTERY_REQUEST = bytes.fromhex("11 02 08 16") + bytes(16)
@@ -27,7 +29,7 @@ def test_dpi_and_battery_reports():
         hid.decode_dpi(b"\x00\x03")
     battery = hid.parse_reply(BATTERY_REPLY, BATTERY_REQUEST)
     assert battery[0] == 95
-    assert hid.BATTERY_STATE[battery[2]] == "Розряджається"
+    assert hid.battery_states()[battery[2]] == "Розряджається"
 
 
 @pytest.mark.parametrize(
@@ -62,6 +64,22 @@ def test_battery_fields_keep_percentage_and_raw_state(monkeypatch, state_code, s
             "value": state_label,
         },
     ]
+
+
+def test_battery_fields_are_english_with_same_numbers(monkeypatch):
+    monkeypatch.setenv("LC_ALL", "en_US.UTF-8")
+    i18n.reset_cache()
+    reply = bytes.fromhex("11 02 08 16") + bytes((72, 8, 1)) + bytes(13)
+    monkeypatch.setattr(hid, "transact", lambda fd, request: hid.parse_reply(reply, request))
+
+    fields = hid.active_fields(hid.Peripheral(3, 2), {0x1004: 8})
+
+    assert [(f["key"], f["numeric_value"]) for f in fields] == [
+        ("battery", 72),
+        ("battery_state", 1),
+    ]
+    assert fields[1]["value"] == "Charging"
+    assert not [f for f in fields for v in f.values() if re.search("[А-Яа-яІіЇїЄє]", str(v))]
 
 
 @pytest.mark.parametrize(

@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { api } from './devices'
+import { t } from './i18n'
+
+class StreamError extends Error {}
 
 const active = ref(false)
 const mirror = ref(false)
@@ -26,7 +29,7 @@ function consume(bytes: Uint8Array<ArrayBuffer>) {
     while (end + 3 < bytes.length && !(bytes[end] === 13 && bytes[end+1] === 10 && bytes[end+2] === 13 && bytes[end+3] === 10)) end++
     if (end + 3 >= bytes.length) break
     const size = Number(/Content-Length:\s*(\d+)/i.exec(decoder.decode(bytes.subarray(start,end)))?.[1])
-    if (!Number.isInteger(size) || size < 1 || size > 2000000) throw new Error('Некоректний розмір кадру.')
+    if (!Number.isInteger(size) || size < 1 || size > 2000000) throw new StreamError(t('camera.error.frameSize'))
     const first = end + 4
     if (first + size > bytes.length) break
     const old = url.value
@@ -35,7 +38,7 @@ function consume(bytes: Uint8Array<ArrayBuffer>) {
     if (old) URL.revokeObjectURL(old)
     start = first + size
   }
-  if (bytes.length - start > 2100000) throw new Error('Відеопотік пошкоджено.')
+  if (bytes.length - start > 2100000) throw new StreamError(t('camera.error.corrupt'))
   return bytes.slice(start)
 }
 
@@ -55,21 +58,21 @@ async function start() {
     }
     if (String(headers['content-type']).includes('application/json')) {
       const status = await new Response(data).json()
-      throw new Error(status.unavailable)
+      throw new StreamError(status.unavailable)
     }
     reader = data.getReader()
     let remaining = new Uint8Array(0)
     while (!current.signal.aborted) {
       const part = await reader.read()
       if (current.signal.aborted) break
-      if (part.done) throw new Error('Камера завершила передавання кадрів.')
+      if (part.done) throw new StreamError(t('camera.error.ended'))
       const bytes = new Uint8Array(remaining.length + part.value.length)
       bytes.set(remaining)
       bytes.set(part.value,remaining.length)
       remaining = consume(bytes)
     }
   } catch (reason) {
-    if (!current.signal.aborted) error.value = reason instanceof Error && /[А-Яа-яІіЇїЄє]/.test(reason.message) ? reason.message : 'Не вдалося відкрити потік C920.'
+    if (!current.signal.aborted) error.value = reason instanceof StreamError && reason.message ? reason.message : t('camera.error.open')
   } finally {
     if (operation === current) stop()
     await reader?.cancel().catch(() => {})
@@ -109,7 +112,7 @@ async function save() {
       window.setTimeout(() => URL.revokeObjectURL(link.href),60000)
     })
   } catch {
-    if (!current.signal.aborted) error.value = 'Не вдалося зберегти поточний кадр.'
+    if (!current.signal.aborted) error.value = t('camera.error.save')
   }
 }
 
@@ -133,14 +136,14 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="camera-preview" aria-label="Перегляд із камери">
+  <section class="camera-preview" :aria-label="t('camera.label')">
     <div class="viewfinder">
-      <img v-if="url" :src="url" :class="{ mirror }" alt="Живе зображення C920">
+      <img v-if="url" :src="url" :class="{ mirror }" :alt="t('camera.alt')">
       <div class="preview-actions">
-        <span v-if="active && !url" role="status">Підключення…</span>
-        <button class="refresh" type="button" @click="active ? stop() : start()">{{ active ? 'Зупинити перегляд' : 'Увімкнути перегляд' }}</button>
-        <button class="refresh" type="button" :aria-pressed="mirror" :disabled="!active" @click="mirror = !mirror">Віддзеркалити</button>
-        <button class="refresh" type="button" :disabled="!url" @click="save">Зберегти PNG</button>
+        <span v-if="active && !url" role="status">{{ t('camera.connecting') }}</span>
+        <button class="refresh" type="button" @click="active ? stop() : start()">{{ active ? t('camera.stop') : t('camera.start') }}</button>
+        <button class="refresh" type="button" :aria-pressed="mirror" :disabled="!active" @click="mirror = !mirror">{{ t('camera.mirror') }}</button>
+        <button class="refresh" type="button" :disabled="!url" @click="save">{{ t('camera.save') }}</button>
       </div>
     </div>
     <p v-if="error" class="notice" role="alert">{{ error }}</p>

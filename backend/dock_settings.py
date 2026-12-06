@@ -10,21 +10,28 @@ from pathlib import Path
 
 from . import dock_hid, dock_protocol
 from .dock import _repair_lock, audio_graph, read_pcm, run
+from .i18n import t
 from .settings import Change, Option, Setting, validate
 from .usb import usb_devices
 
 log = logging.getLogger(__name__)
 
 EQ_PRESETS = {
-    dock_protocol.PRESET_DEFAULT: "Стандартний",
-    dock_protocol.PRESET_PODCAST: "Подкаст",
-    dock_protocol.PRESET_BASS_BOOST: "Підсилення басів",
-    dock_protocol.PRESET_CUSTOM: "Користувацький",
+    dock_protocol.PRESET_DEFAULT: "device.dock.eq.standard",
+    dock_protocol.PRESET_PODCAST: "device.dock.eq.podcast",
+    dock_protocol.PRESET_BASS_BOOST: "device.dock.eq.bass_boost",
+    dock_protocol.PRESET_CUSTOM: "device.dock.eq.custom",
 }
-EQ_BANDS = ("низькі", "нижні середні", "середні", "верхні середні", "високі")
+EQ_BANDS = (
+    "device.dock.eq.band.low",
+    "device.dock.eq.band.low_mid",
+    "device.dock.eq.band.mid",
+    "device.dock.eq.band.high_mid",
+    "device.dock.eq.band.high",
+)
 PROFILES = {
-    "output:analog-stereo+input:iec958-stereo": "Аналоговий вихід і цифровий мікрофон",
-    "output:iec958-stereo+input:iec958-stereo": "Цифровий вихід і цифровий мікрофон",
+    "output:analog-stereo+input:iec958-stereo": "device.dock.profile.analog_digital",
+    "output:iec958-stereo+input:iec958-stereo": "device.dock.profile.digital_digital",
 }
 
 
@@ -33,7 +40,7 @@ def snapshot(usb):
     read_pcm(usb)
     params = card["info"]["params"]
     profiles = [
-        Option(value=p["index"], label=PROFILES[p["name"]])
+        Option(value=p["index"], label=t(PROFILES[p["name"]]))
         for p in params.get("EnumProfile", [])
         if p["name"] in PROFILES and p.get("available") != "no"
     ]
@@ -45,7 +52,7 @@ def snapshot(usb):
         controls.append(
             Setting(
                 key="profile",
-                label="Профіль дока",
+                label=t("device.dock.setting.profile"),
                 kind="choice",
                 value=active["index"],
                 options=profiles,
@@ -73,7 +80,7 @@ def snapshot(usb):
             [
                 Setting(
                     key=f"volume_{role}",
-                    label="Гучність динаміка" if sink else "Гучність мікрофона",
+                    label=t(f"device.dock.setting.volume_{role}"),
                     kind="range",
                     value=round(float(level[1]) * 100),
                     maximum=100,
@@ -81,13 +88,13 @@ def snapshot(usb):
                 ),
                 Setting(
                     key=f"mute_{role}",
-                    label="Вимкнути динамік" if sink else "Вимкнути мікрофон",
+                    label=t(f"device.dock.setting.mute_{role}"),
                     kind="switch",
                     value=int(bool(level[2])),
                 ),
                 Setting(
                     key=f"default_{role}",
-                    label="Зробити типовим виходом" if sink else "Зробити типовим входом",
+                    label=t(f"device.dock.setting.default_{role}"),
                     kind="action",
                     value=0,
                 ),
@@ -101,14 +108,14 @@ def snapshot(usb):
             [
                 Setting(
                     key="capture_level",
-                    label="Апаратний рівень захоплення Headset",
+                    label=t("device.dock.setting.capture_level"),
                     kind="range",
                     value=int(headset[1]),
                     maximum=31,
                 ),
                 Setting(
                     key="capture_mute",
-                    label="Вимкнути захоплення Headset",
+                    label=t("device.dock.setting.capture_mute"),
                     kind="switch",
                     value=int(headset[2] == "off"),
                 ),
@@ -125,16 +132,20 @@ def equalizer_controls(usb):
         log.warning("Еквалайзер дока недоступний (%s)", type(error).__name__)
         return []
     options = [
-        Option(value=preset, label=label)
-        for preset, label in EQ_PRESETS.items()
+        Option(value=preset, label=t(key))
+        for preset, key in EQ_PRESETS.items()
         if preset != dock_protocol.PRESET_CUSTOM or equalizer.preset == preset
     ]
     if equalizer.preset not in EQ_PRESETS:
-        options.append(Option(value=equalizer.preset, label=f"Пресет {equalizer.preset}"))
+        options.append(
+            Option(
+                value=equalizer.preset, label=t("device.dock.eq.preset", preset=equalizer.preset)
+            )
+        )
     controls = [
         Setting(
             key="eq_preset",
-            label="Еквалайзер дока",
+            label=t("device.dock.setting.equalizer"),
             kind="choice",
             value=equalizer.preset,
             options=options,
@@ -143,14 +154,14 @@ def equalizer_controls(usb):
     controls.extend(
         Setting(
             key=f"eq_band_{number}",
-            label=f"Еквалайзер: {label}",
+            label=t("device.dock.setting.eq_band", band=t(band)),
             kind="range",
             value=value,
             minimum=dock_protocol.BAND_MIN,
             maximum=dock_protocol.BAND_MAX,
-            unit="ум. од.",
+            unit=t("device.dock.unit.units"),
         )
-        for number, (label, value) in enumerate(zip(EQ_BANDS, equalizer.bands), 1)
+        for number, (band, value) in enumerate(zip(EQ_BANDS, equalizer.bands), 1)
     )
     return controls
 
@@ -158,11 +169,11 @@ def equalizer_controls(usb):
 def write_equalizer(usb, controls, key, value):
     bands = [item.value for item in controls if item.key.startswith("eq_band_")]
     if len(bands) != dock_protocol.BAND_COUNT:
-        raise ValueError("Еквалайзер дока недоступний.")
+        raise ValueError(t("device.dock.error.eq_unavailable"))
     if key == "eq_preset":
         preset = value
         if preset not in dock_protocol.PRESET_BANDS and preset != dock_protocol.PRESET_CUSTOM:
-            raise ValueError("Пристрій не підтримує вибране значення.")
+            raise ValueError(t("api.settings.unsupported_value"))
     else:
         preset = dock_protocol.PRESET_CUSTOM
         bands[int(key.removeprefix("eq_band_")) - 1] = value
@@ -173,7 +184,7 @@ def rename(name: str):
     with _repair_lock:
         devices = usb_devices("0acc")
         if not devices:
-            raise ValueError("Док від’єднано.")
+            raise ValueError(t("device.dock.offline"))
         return dock_hid.write_name(devices[0], name)
 
 
@@ -183,7 +194,7 @@ def ensure_pcm(usb):
         run(str(Path.home() / ".local/bin/logi-dock-pcm.sh"))
         pcm = read_pcm(usb)
         if pcm != 99:
-            raise ValueError("Не вдалося відновити апаратний PCM до 99.")
+            raise ValueError(t("device.dock.error.pcm_restore"))
     return pcm
 
 
@@ -191,14 +202,14 @@ def settings(change: Change | None = None, *, test=False):
     with _repair_lock:
         devices = usb_devices("0acc")
         if not devices:
-            raise ValueError("Док від’єднано.")
+            raise ValueError(t("device.dock.offline"))
         usb = devices[0]
         card, nodes, controls = snapshot(usb)
         if change is None and not test:
             return controls
         if test:
             if "sink" not in nodes:
-                raise ValueError("Вихід дока недоступний.")
+                raise ValueError(t("device.dock.error.output_unavailable"))
             ensure_pcm(usb)
             run(
                 "pw-cat",
@@ -209,7 +220,7 @@ def settings(change: Change | None = None, *, test=False):
             )
             if read_pcm(usb) != 99:
                 ensure_pcm(usb)
-                raise ValueError("Після тесту PCM потребував відновлення. Зараз PCM 99.")
+                raise ValueError(t("device.dock.error.pcm_after_test"))
             return controls
         validate(controls, change)
         key, value = change.key, change.value
@@ -219,7 +230,7 @@ def settings(change: Change | None = None, *, test=False):
                 str(props.get(k)).lower() != "true"
                 for k in ("api.alsa.soft-mixer", "api.alsa.ignore-dB")
             ):
-                raise ValueError("Зміна недоступна, доки не застосовано захист PCM у WirePlumber.")
+                raise ValueError(t("device.dock.error.pcm_protection"))
         try:
             if key == "profile":
                 run("wpctl", "set-profile", str(card["id"]), str(value))
@@ -232,7 +243,7 @@ def settings(change: Change | None = None, *, test=False):
                     ):
                         break
                 else:
-                    raise ValueError("Док не підтвердив зміну профілю.")
+                    raise ValueError(t("device.dock.error.profile_unconfirmed"))
             elif key.startswith("eq_"):
                 write_equalizer(usb, controls, key, value)
             elif key in {"capture_level", "capture_mute"}:
@@ -242,7 +253,7 @@ def settings(change: Change | None = None, *, test=False):
                 action, role = key.split("_")
                 idx, name = nodes[role]
                 if f'node.name = "{name}"' not in run("wpctl", "inspect", idx):
-                    raise ValueError("Аудіовузол змінився. Оновіть дані.")
+                    raise ValueError(t("device.dock.error.node_changed"))
                 if action == "volume":
                     run("wpctl", "set-volume", idx, f"{value}%")
                 elif action == "mute":
@@ -255,7 +266,7 @@ def settings(change: Change | None = None, *, test=False):
                             break
                         time.sleep(0.1)
                     else:
-                        raise ValueError("WirePlumber не підтвердив вибір типового пристрою.")
+                        raise ValueError(t("device.dock.error.default_unconfirmed"))
         finally:
             ensure_pcm(usb)
         return snapshot(usb)[2]
@@ -279,12 +290,12 @@ def test_microphone():
     with _repair_lock:
         devices = usb_devices("0acc")
         if not devices:
-            raise ValueError("Док від’єднано.")
+            raise ValueError(t("device.dock.offline"))
         _, nodes, controls = snapshot(devices[0])
         if "source" not in nodes:
-            raise ValueError("Вхід дока недоступний.")
+            raise ValueError(t("device.dock.error.input_unavailable"))
         if any(item.key == "mute_source" and item.value for item in controls):
-            raise ValueError("Мікрофон дока вимкнено. Увімкніть його й повторіть перевірку.")
+            raise ValueError(t("device.dock.error.mic_muted"))
         with tempfile.TemporaryDirectory() as folder:
             clip = Path(folder) / "mic.wav"
             recorder = subprocess.Popen(
@@ -314,5 +325,5 @@ def test_microphone():
                     recorder.wait()
             peak = recorded_peak(clip) if clip.is_file() else 0
         if peak < 1:
-            raise ValueError("Мікрофон не передав звуку. Скажіть щось і повторіть перевірку.")
+            raise ValueError(t("device.dock.error.mic_silent"))
         return peak

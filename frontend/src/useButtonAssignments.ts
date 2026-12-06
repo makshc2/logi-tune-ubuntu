@@ -3,12 +3,14 @@ import { api } from './devices'
 import { applyRead, applyWrite, canWrite, createDraftState, startRead, startWrite } from './button-draft'
 import type { Page } from './button-draft'
 import type { Action, Device } from './control-catalog'
+// @ts-expect-error TS5097: node --test needs the .ts extension
+import { t } from './i18n/index.ts'
 
 const writes = new Map<Device, Promise<void>>()
 export const assignmentErrors = {
-  read: 'Не вдалося зчитати призначення.',
-  write: 'Не вдалося застосувати призначення.',
-  unconfirmed: 'Служба не підтвердила призначення для цієї кнопки та пристрою.'
+  get read() { return t('assignments.error.read') },
+  get write() { return t('assignments.error.write') },
+  get unconfirmed() { return t('assignments.error.unconfirmed') }
 }
 
 export function useButtonAssignments(device: Device, ready: () => boolean, updated: () => Date | null) {

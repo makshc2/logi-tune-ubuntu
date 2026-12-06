@@ -119,7 +119,7 @@ def probe(announce):
                         outcome.error = hid.device_error(exc)
                     else:
                         announce(
-                            f"Перехоплено {kind} cid {cid:04X} ({hid.KEYS.get(cid, '?')}). "
+                            f"Перехоплено {kind} cid {cid:04X} ({hid.key_labels().get(cid, '?')}). "
                             f"Натисніть кнопку протягом {WAIT:.0f} с."
                         )
                         for packet in arriving(listener, WAIT):

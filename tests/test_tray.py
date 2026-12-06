@@ -7,6 +7,7 @@ from xml.etree import ElementTree
 
 import pytest
 
+from backend import i18n
 from desktop import tray
 
 SVG_NS = {"svg": "http://www.w3.org/2000/svg"}
@@ -193,8 +194,8 @@ def test_polling_waits_for_completion_recovers_and_cancels_timer(monkeypatch):
         assert glib.timeout_add.call_count == index
         assert publish.call_count == index
 
-        callback, batteries = glib.idle_add.call_args.args
-        assert callback(batteries) is False
+        callback, batteries, lang = glib.idle_add.call_args.args
+        assert callback(batteries, lang) is False
         assert publish.call_count == index + 1
         publish.assert_called_with(batteries)
         assert batteries[0].text == expected_mouse_text
@@ -221,8 +222,8 @@ def test_stopped_poller_ignores_late_results(monkeypatch):
     thread.call_args.kwargs["target"]()
 
     poller.stop()
-    callback, batteries = glib.idle_add.call_args.args
-    assert callback(batteries) is False
+    callback, batteries, lang = glib.idle_add.call_args.args
+    assert callback(batteries, lang) is False
 
     publish.assert_not_called()
     glib.timeout_add.assert_not_called()
@@ -323,3 +324,209 @@ def test_discharging_arrow_only_for_known_discharging_battery():
     assert mouse.find("svg:path[@class='charging']", SVG_NS) is None
     assert keyboard.find("svg:path[@class='discharging']", SVG_NS) is None
     assert keyboard.find("svg:path[@class='charging']", SVG_NS) is not None
+
+
+def run_poller(monkeypatch, languages, **kwargs):
+    glib = Mock()
+    publish = Mock()
+    changed = Mock()
+    monkeypatch.setattr(tray, "Thread", Mock())
+    poller = tray.BatteryPoller(
+        glib,
+        publish,
+        read=lambda: (),
+        read_language=Mock(side_effect=languages),
+        language_changed=changed,
+        **kwargs,
+    )
+    return poller, glib, publish, changed
+
+
+def poll_once(poller, glib):
+    poller.fetch()
+    callback, *args = glib.idle_add.call_args.args
+    return callback(*args)
+
+
+def test_poller_reports_language_only_when_it_changes(monkeypatch):
+    poller, glib, publish, changed = run_poller(monkeypatch, ["uk", "uk", "en", "en"])
+
+    for _ in range(4):
+        poll_once(poller, glib)
+
+    assert [c.args for c in changed.call_args_list] == [("uk",), ("en",)]
+    assert publish.call_count == 4
+    assert i18n.current_language() == "en"
+
+
+def test_missing_language_falls_back_to_process_locale_despite_saved_choice(monkeypatch):
+    i18n.set_preference("uk")
+    monkeypatch.setenv("LC_ALL", "en_US.UTF-8")
+    poller, glib, _, changed = run_poller(monkeypatch, [None])
+
+    poll_once(poller, glib)
+
+    assert i18n.current_language() == "en"
+    changed.assert_called_once_with("en")
+
+
+def test_language_reader_failure_does_not_break_battery_polling(monkeypatch):
+    poller, glib, publish, changed = run_poller(monkeypatch, [OSError("down"), "en"])
+
+    poll_once(poller, glib)
+
+    publish.assert_called_once_with(())
+    glib.timeout_add.assert_called_once()
+    changed.assert_called_once_with("uk")
+    assert poller.running is False
+
+
+@pytest.mark.parametrize(
+    ("status", "body", "expected"),
+    [
+        (200, b'{"language": "en"}', "en"),
+        (200, b'{"language": "fr"}', None),
+        (200, b"[1]", None),
+        (200, b"{broken", None),
+        (503, b'{"language": "en"}', None),
+    ],
+)
+def test_read_language_parses_service_reply(monkeypatch, status, body, expected):
+    connection = Mock()
+    response = Mock(status=status)
+    response.read = BytesIO(body).read
+    response.__enter__ = Mock(return_value=response)
+    response.__exit__ = Mock(return_value=False)
+    connection.getresponse.return_value = response
+    connect = Mock(return_value=connection)
+    monkeypatch.setattr(tray, "HTTPConnection", connect)
+
+    assert tray.read_language() == expected
+
+    connect.assert_called_once_with("127.0.0.1", 8765, timeout=3)
+    connection.request.assert_called_once_with("GET", "/api/language")
+    connection.close.assert_called_once_with()
+
+
+def test_read_language_network_error_is_none(monkeypatch):
+    connection = Mock()
+    connection.request.side_effect = OSError("refused")
+    monkeypatch.setattr(tray, "HTTPConnection", Mock(return_value=connection))
+
+    assert tray.read_language() is None
+    connection.close.assert_called_once_with()
+
+
+class FakeItem:
+    def __init__(self, label=""):
+        self.label = label
+
+    @classmethod
+    def new_with_label(cls, label):
+        return cls(label)
+
+    def set_label(self, label):
+        self.label = label
+
+    def __getattr__(self, name):
+        return Mock()
+
+
+class FakeMenu:
+    def __init__(self):
+        self.items = []
+
+    def append(self, item):
+        self.items.append(item)
+
+    def insert(self, item, position):
+        self.items.insert(position, item)
+
+    def get_display(self):
+        monitor = SimpleNamespace(get_geometry=lambda: SimpleNamespace(width=1920, height=1080))
+        return SimpleNamespace(
+            get_n_monitors=lambda: 2,
+            get_monitor=lambda index: monitor,
+            connect_after=lambda *_: 1,
+            disconnect=lambda *_: None,
+        )
+
+    def show_all(self):
+        pass
+
+
+@pytest.fixture
+def make_tray(monkeypatch, tmp_path):
+    created = []
+
+    def build():
+        monkeypatch.setattr(tray, "Thread", Mock())
+        glib = Mock()
+        glib.get_user_runtime_dir.return_value = str(tmp_path)
+        indicator = Mock(__gtype__=object())
+        ayatana = Mock()
+        ayatana.Indicator.new.return_value = indicator
+        gtk = SimpleNamespace(
+            Menu=FakeMenu, MenuItem=FakeItem, SeparatorMenuItem=lambda: FakeItem("-")
+        )
+        changed = Mock()
+        instance = tray.Tray(
+            ayatana, Mock(), glib, Mock(), gtk, Mock(), Mock(), Mock(), Mock(), changed
+        )
+        created.append(instance)
+        menu = indicator.set_menu.call_args.args[0]
+        return SimpleNamespace(tray=instance, indicator=indicator, menu=menu, changed=changed)
+
+    yield build
+    for instance in created:
+        instance.close()
+
+
+def labels(fake):
+    return [item.label for item in fake.menu.items]
+
+
+def test_menu_and_tooltip_are_english_under_en_locale(monkeypatch, make_tray):
+    monkeypatch.setenv("LC_ALL", "en_US.UTF-8")
+    i18n.reset_cache()
+    fake = make_tray()
+
+    fake.tray.publish(tray.normalize_batteries({"devices": [device("mouse", 72, 1)]}))
+
+    assert "Hide panel" in labels(fake)
+    assert "Quit" in labels(fake)
+    fake.indicator.set_title.assert_called_with("Logitech Panel")
+    fake.indicator.set_tooltip_title.assert_called_with("Mouse 72% · charging")
+
+
+def test_language_switch_relabels_menu_without_recreating_indicator(make_tray):
+    fake = make_tray()
+    assert "Сховати панель" in labels(fake)
+    assert "Вийти" in labels(fake)
+    assert "Показати на моніторі 1 (1920×1080)" in labels(fake)
+    fake.tray.publish(tray.normalize_batteries({"devices": [device("mouse", 72, 1)]}))
+    assert "Миша 72% · заряджається" in labels(fake)
+
+    i18n.set_language_override("en")
+    fake.tray.on_language_changed("en")
+
+    assert "Hide panel" in labels(fake)
+    assert "Quit" in labels(fake)
+    assert "Show on monitor 1 (1920×1080)" in labels(fake)
+    assert "Mouse 72% · charging" in labels(fake)
+    fake.indicator.set_tooltip_title.assert_called_with("Mouse 72% · charging")
+    fake.indicator.set_title.assert_called_with("Logitech Panel")
+    fake.tray.set_visible(False)
+    assert "Show panel" in labels(fake)
+    fake.changed.assert_called_once_with("en")
+    assert fake.tray.indicator is fake.indicator
+    assert fake.indicator.mock_calls.count(call.set_menu(fake.menu)) == 1
+
+
+def test_poller_calls_language_changed_with_new_language(monkeypatch):
+    poller, glib, _, changed = run_poller(monkeypatch, ["uk", "en"])
+
+    poll_once(poller, glib)
+    poll_once(poller, glib)
+
+    assert [c.args for c in changed.call_args_list] == [("uk",), ("en",)]
