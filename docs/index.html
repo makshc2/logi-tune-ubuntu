@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Logitech Panel for Ubuntu: unofficial Logi Tune alternative for Linux</title>
+<meta name="description" content="Open-source, unofficial control panel for Logitech devices on Ubuntu/GNOME: Logi Dock, C920 PRO, MX Master 3S and MX Keys S. No Logitech software or cloud needed.">
+<link rel="canonical" href="https://makshc2.github.io/logi-tune-ubuntu/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Logitech Panel for Ubuntu: unofficial Logi Tune alternative for Linux">
+<meta property="og:description" content="Control a Logi Dock, C920 PRO, MX Master 3S and MX Keys S on Ubuntu/GNOME. Open source, no cloud.">
+<meta property="og:url" content="https://makshc2.github.io/logi-tune-ubuntu/">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Logitech Panel for Ubuntu",
+ "applicationCategory":"UtilitiesApplication","operatingSystem":"Ubuntu Linux (GNOME)",
+ "license":"https://www.gnu.org/licenses/gpl-3.0.html","isAccessibleForFree":true,
+ "url":"https://makshc2.github.io/logi-tune-ubuntu/",
+ "downloadUrl":"https://github.com/makshc2/logi-tune-ubuntu/releases/latest",
+ "codeRepository":"https://github.com/makshc2/logi-tune-ubuntu",
+ "description":"Unofficial open-source control panel for Logitech devices (Logi Dock, C920 PRO, MX Master 3S, MX Keys S) on Ubuntu/GNOME."}
+</script>
+<style>
+ :root{color-scheme:light dark}
+ body{font:16px/1.6 system-ui,sans-serif;max-width:46rem;margin:2rem auto;padding:0 1rem}
+ h1{line-height:1.25} code,pre{font-family:ui-monospace,monospace;background:rgba(127,127,127,.15);border-radius:4px}
+ code{padding:.1em .3em} pre{padding:.8em;overflow:auto} table{border-collapse:collapse;width:100%}
+ td,th{border:1px solid rgba(127,127,127,.4);padding:.4em .6em;text-align:left;vertical-align:top}
+ .note{border-left:4px solid #888;padding:.2em 1em;background:rgba(127,127,127,.1)}
+</style>
+</head>
+<body>
+<header>
+<h1>Logitech Panel for Ubuntu</h1>
+<p><strong>An unofficial Logi Tune alternative for Linux.</strong> Logitech's Logi Tune has no Linux version; this open-source panel controls your Logitech devices on Ubuntu (GNOME) directly (HID++, V4L2, PipeWire), with no Logitech software and no cloud.</p>
+<p class="note">Unofficial project. Not affiliated with, endorsed by or sponsored by Logitech. Logitech, Logi and Logi Tune are trademarks of their owners.</p>
+<p><a href="https://github.com/makshc2/logi-tune-ubuntu/releases/latest">Download the latest release</a> ·
+<a href="https://github.com/makshc2/logi-tune-ubuntu">Source on GitHub</a> ·
+<a href="https://github.com/makshc2/logi-tune-ubuntu/issues/new/choose">Report a problem</a></p>
+</header>
+<main>
+<h2>Supported devices</h2>
+<table>
+<tr><th>Device</th><th>What you can do</th></tr>
+<tr><td>Logi Dock</td><td>Speaker and microphone volume and mute, default input/output, equalizer, dock name, firmware and serial, sound test.</td></tr>
+<tr><td>C920 PRO webcam</td><td>V4L2 controls (zoom, brightness, focus, exposure, white balance), live preview, mirror, save frame.</td></tr>
+<tr><td>MX Master 3S mouse</td><td>Battery, Easy-Switch hosts, DPI, SmartShift, wheel direction and resolution.</td></tr>
+<tr><td>MX Keys S keyboard</td><td>Battery, hosts, F1&ndash;F12 mode, backlight modes and brightness.</td></tr>
+</table>
+<p>Also: read-only Google Calendar block with dock-light reminders before meetings, experimental button assignment, a tray indicator with battery levels, and an English and Ukrainian interface.</p>
+
+<h2>Install on Ubuntu (24.04+, amd64)</h2>
+<p>Download the <code>.deb</code> from the <a href="https://github.com/makshc2/logi-tune-ubuntu/releases/latest">latest release</a> and install it with apt, which pulls in the dependencies:</p>
+<pre>sudo apt install ./logi-tune-ubuntu_*_amd64.deb</pre>
+<p>Then open <em>Logitech Panel</em> from the application menu. Prefer source? See the <a href="https://github.com/makshc2/logi-tune-ubuntu#install">install instructions</a> (<code>install/install.sh</code>).</p>
+
+<h2>Status</h2>
+<p>Beta. Verified on one machine (Ubuntu GNOME Wayland) with one hardware set; other devices, revisions and desktops are untested. Bug reports and hardware reports are welcome on <a href="https://github.com/makshc2/logi-tune-ubuntu/issues">GitHub Issues</a>.</p>
+
+<h2>License</h2>
+<p><a href="https://www.gnu.org/licenses/gpl-3.0.html">GNU GPL v3</a>. Українською: <a href="https://github.com/makshc2/logi-tune-ubuntu/blob/main/README.uk.md">README.uk.md</a>.</p>
+</main>
+</body>
+</html>

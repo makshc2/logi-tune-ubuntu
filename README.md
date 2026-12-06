@@ -1,8 +1,8 @@
-# Logitech Panel for Ubuntu
+# Logitech Panel for Ubuntu: an unofficial Logi Tune alternative for Linux
 
 English · [Українська](README.uk.md)
 
-A local control panel for Logitech devices on Ubuntu (GNOME). It talks to the hardware directly (HID++, vendor HID, V4L2, PipeWire) and does not need Logitech software or the cloud. Settings are applied immediately and read back from the device.
+Logitech's Logi Tune app has no Linux version. **Logitech Panel** is an unofficial, open-source control panel for Logitech devices on Ubuntu (GNOME): the **Logi Dock**, the **C920 PRO** webcam, the **MX Master 3S** mouse and the **MX Keys S** keyboard. It talks to the hardware directly (HID++, vendor HID, V4L2, PipeWire) and does not need Logitech software or the cloud. Settings are applied immediately and read back from the device.
 
 > **Unofficial.** This project is not affiliated with, endorsed by, or sponsored by Logitech. "Logitech", "Logi", "Logi Tune" and device names are trademarks of their owners and are used only to identify compatible hardware. No Logitech binaries, models or firmware are included.
 

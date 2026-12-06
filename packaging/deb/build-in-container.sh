@@ -25,6 +25,8 @@ cp -a "$APP/python" "$APP/venv" "$PKG$APP/"
 cp -a backend "$PKG$APP/backend"
 cp desktop/main.py desktop/tray.py "$PKG$APP/desktop/"
 cp -a docs "$PKG$APP/docs"
+# the GitHub Pages site is not part of the application
+rm -f "$PKG$APP/docs/index.html" "$PKG$APP/docs/robots.txt" "$PKG$APP/docs/sitemap.xml" "$PKG$APP/docs/.nojekyll"
 cp -a frontend/dist "$PKG$APP/frontend/dist"
 install -m755 install/logi-dock-pcm.sh "$PKG$APP/install/logi-dock-pcm.sh"
 # trim parts of the bundled interpreter the service never uses
