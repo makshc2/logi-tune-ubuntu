@@ -40,7 +40,9 @@ PY
 if [ "$build" = 1 ]; then
     need uv "See https://docs.astral.sh/uv/."
     (cd "$APP_DIR" && uv sync --locked --no-dev)
-    if [ ! -f "$APP_DIR/frontend/dist/index.html" ]; then
+    dist="$APP_DIR/frontend/dist/index.html"
+    # Build the UI when it is missing or any frontend source is newer than the build (e.g. after an update).
+    if [ ! -f "$dist" ] || [ -n "$(find "$APP_DIR/frontend/src" "$APP_DIR/frontend/index.html" "$APP_DIR/frontend/package-lock.json" -newer "$dist" -print -quit)" ]; then
         need npm "Node.js 22.12+ is required to build the UI."
         npm --prefix "$APP_DIR/frontend" ci
         npm --prefix "$APP_DIR/frontend" run build

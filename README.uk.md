@@ -71,6 +71,17 @@ sudo udevadm control --reload-rules
 
 Це саме правило, встановлене наведеною командою `sudo install -m644`, надає активній сесії доступ до `/dev/uinput` для призначених комбінацій клавіш і медіаклавіш. Для запуску команд і файлів `.desktop` у графічній сесії виконайте в її терміналі `systemctl --user import-environment WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS` перед запуском або перезапуском служби. Введення клавіш через uinput працює незалежно від цих змінних.
 
+## Оновлення
+
+```sh
+cd ~/logi-tune-ubuntu
+git fetch --tags
+git checkout v0.1.0        # тег зі сторінки Releases, або: git checkout main && git pull
+install/install.sh
+```
+
+`install/install.sh` можна безпечно запускати повторно: він синхронізує залежності Python, перебудовує інтерфейс, якщо змінився `frontend/`, перегенерує юніт і ярлик та перезапускає службу. Налаштування в `~/.local/state/logi-tune-ubuntu` і вибір календарів зберігаються. Перед оновленням прочитайте [CHANGELOG.md](CHANGELOG.md). Для змін лише в Python достатньо `git checkout` і `systemctl --user restart logi-tune-ubuntu.service`.
+
 ## Обхід тихого динаміка Logi Dock
 
 Репозиторій містить усе потрібне: `install/logi-dock-pcm.sh`, `install/logi-dock-pcm.{service,timer}` і `install/wireplumber/logi-dock.conf` (збігається з будь-яким серійним номером дока). `install/install.sh --dock-fix` ставить їх у `~/.local/bin`, `~/.config/systemd/user` і `~/.config/wireplumber/wireplumber.conf.d` та вмикає таймер. Після цього перепідключіть дока або виконайте `systemctl --user restart wireplumber`.

@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+- `install/install.sh` rebuilds the UI when the frontend sources are newer than the build, so re-running it after an update picks up UI changes.
+- README: added an "Updating" section.
+
 ## [0.1.0] - 2026-12-06
 
 First public release (pre-release / beta).

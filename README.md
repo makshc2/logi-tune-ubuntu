@@ -78,6 +78,17 @@ The panel also shows a **Repair PCM** button when the value deviates.
 - Tray indicator: needs an AppIndicator host (default in Ubuntu GNOME). Without it, closing the window quits the GUI.
 - `desktop/focus-monitor@logi-tune.local` — a GNOME Shell extension that reports the active window's monitor to the panel. It is not installed by `install.sh`.
 
+## Updating
+
+```sh
+cd ~/logi-tune-ubuntu
+git fetch --tags
+git checkout v0.1.0        # pick a tag from the Releases page, or: git checkout main && git pull
+install/install.sh         # add --with-udev / --dock-fix again only if you want them re-applied
+```
+
+`install/install.sh` is safe to re-run: it re-syncs the Python dependencies, rebuilds the UI when the frontend sources changed, regenerates the service unit and desktop entry, and restarts the service (reopen the panel window afterwards). Your settings in `~/.local/state/logi-tune-ubuntu` and the calendar selection are kept. Read [CHANGELOG.md](CHANGELOG.md) before updating. If you checked out a tag, you are in a detached HEAD state: that is expected, switch to another tag the same way. For a Python-only change, `git checkout` plus `systemctl --user restart logi-tune-ubuntu.service` is enough. `install/uninstall.sh --purge` removes the settings too.
+
 ## Google Calendar
 
 The dock page can show meetings for the next seven days and open Meet, Teams or Zoom links. Access is read-only. Connect with a secret iCal address (no Google Cloud project) or your own OAuth Desktop client (`calendar.events.readonly`). Secrets are stored in GNOME Keyring, never in the repository, state files or logs. See [docs/calendar-google.md](docs/calendar-google.md) (Ukrainian).
