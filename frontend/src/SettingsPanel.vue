@@ -5,6 +5,7 @@ import CalendarPanel from './CalendarPanel.vue'
 import EqSlider from './EqSlider.vue'
 import UiSelect from './UiSelect.vue'
 import { api } from './devices'
+import { closeHintState, hintKey, openHintState } from './camera-hints'
 import { language, t } from './i18n'
 import type { DeviceId } from './devices'
 
@@ -42,6 +43,14 @@ let reading = false
 
 const mouseKeys = ['dpi', 'ratchet', 'threshold', 'wheel_reverse', 'wheel_high', 'thumb_reverse']
 const keyboardKeys = ['fn_swap', 'backlight', 'light_level', 'backlight_hands_out', 'backlight_hands_in', 'backlight_power']
+const openHint = ref('')
+function hintEscape(event: KeyboardEvent, key: string) {
+  if (openHint.value !== key) return
+  // Close only the hint: the window-level Escape handler would hide the whole panel.
+  event.preventDefault()
+  event.stopPropagation()
+  openHint.value = closeHintState(openHint.value, key)
+}
 const cameraKeys = ['v4l2_00980900', 'v4l2_00980901', 'v4l2_00980902', 'v4l2_0098091b', 'v4l2_009a090c', 'v4l2_00980918']
 const audioKeys = ['volume_sink', 'mute_sink', 'volume_source', 'mute_source']
 const eqKeys = ['eq_band_1', 'eq_band_2', 'eq_band_3', 'eq_band_4', 'eq_band_5']
@@ -302,6 +311,11 @@ onBeforeUnmount(() => { window.clearTimeout(timer); lifetime.abort() })
           <template v-else-if="item.kind === 'range'">
             <div class="setting-value">
               <label :for="'edit-' + item.key">{{ item.label }}</label>
+              <button v-if="hintKey(item.key)" type="button" class="hint-info" :aria-label="t('camera.hint.label', { name: item.label })"
+              :aria-expanded="openHint === item.key" :aria-describedby="openHint === item.key ? 'hint-' + item.key : undefined"
+              @mouseenter="openHint = openHintState(openHint, item.key)" @focus="openHint = openHintState(openHint, item.key)"
+              @click="openHint = openHintState(openHint, item.key)" @mouseleave="openHint = closeHintState(openHint, item.key)"
+              @blur="openHint = closeHintState(openHint, item.key)" @keydown.esc="hintEscape($event, item.key)">i</button>
               <output :for="'edit-' + item.key" class="value">{{ displayValue(item) }}</output>
             </div>
             <input :id="'edit-' + item.key" type="range" :min="item.minimum" :max="item.maximum" :step="item.step"
@@ -318,15 +332,26 @@ onBeforeUnmount(() => { window.clearTimeout(timer); lifetime.abort() })
           </template>
           <template v-else-if="item.kind === 'choice'">
             <label :for="'edit-' + item.key">{{ item.label }}</label>
+            <button v-if="hintKey(item.key)" type="button" class="hint-info" :aria-label="t('camera.hint.label', { name: item.label })"
+              :aria-expanded="openHint === item.key" :aria-describedby="openHint === item.key ? 'hint-' + item.key : undefined"
+              @mouseenter="openHint = openHintState(openHint, item.key)" @focus="openHint = openHintState(openHint, item.key)"
+              @click="openHint = openHintState(openHint, item.key)" @mouseleave="openHint = closeHintState(openHint, item.key)"
+              @blur="openHint = closeHintState(openHint, item.key)" @keydown.esc="hintEscape($event, item.key)">i</button>
             <UiSelect :id="'edit-' + item.key" :model-value="value(item)" :options="item.options" :disabled="item.disabled"
               @change="edit(item, $event as number)" />
           </template>
           <template v-else-if="item.kind === 'switch'">
             <span :id="'label-' + item.key">{{ item.label }}</span>
+            <button v-if="hintKey(item.key)" type="button" class="hint-info" :aria-label="t('camera.hint.label', { name: item.label })"
+              :aria-expanded="openHint === item.key" :aria-describedby="openHint === item.key ? 'hint-' + item.key : undefined"
+              @mouseenter="openHint = openHintState(openHint, item.key)" @focus="openHint = openHintState(openHint, item.key)"
+              @click="openHint = openHintState(openHint, item.key)" @mouseleave="openHint = closeHintState(openHint, item.key)"
+              @blur="openHint = closeHintState(openHint, item.key)" @keydown.esc="hintEscape($event, item.key)">i</button>
             <button type="button" class="switch" :aria-labelledby="'label-' + item.key" :aria-pressed="Boolean(value(item))"
               :disabled="item.disabled" @click="edit(item, Number(!value(item)))"></button>
           </template>
           <button v-else class="refresh" type="button" :disabled="working || item.disabled" @click="edit(item, 1)">{{ item.label }}</button>
+          <span v-if="openHint === item.key && hintKey(item.key)" :id="'hint-' + item.key" role="tooltip" class="hint-tip">{{ t(hintKey(item.key)!) }}</span>
           <span v-if="rowStatus(item.key)" class="row-status" :class="{ 'row-error': rowMessages[item.key]?.error }" role="status">{{ rowStatus(item.key) }}</span>
         </div>
         <div v-if="group.id === 'audio' && defaults.length" class="setting-row">

@@ -355,7 +355,25 @@ const en: Record<keyof typeof uk, string> = {
   'scheme.label.calc': 'Calc',
   'scheme.label.shot': 'Shot',
   'scheme.label.menu': 'Menu',
-  'scheme.label.lock': 'Lock'
+  'scheme.label.lock': 'Lock',
+  'camera.hint.00980900': 'Makes the image lighter or darker.',
+  'camera.hint.00980901': 'Increases the difference between light and dark areas.',
+  'camera.hint.00980902': 'Makes colors paler or more vivid.',
+  'camera.hint.0098090c': 'The camera picks the color tone to match the lighting.',
+  'camera.hint.00980913': 'Boosts the signal in the dark; high values add noise.',
+  'camera.hint.00980918': 'Removes lamp flicker: pick your mains frequency (50 Hz in Europe).',
+  'camera.hint.0098091a': 'Shifts colors warmer or cooler (with auto white balance off).',
+  'camera.hint.0098091b': 'Sharpens edges; too much adds halos.',
+  'camera.hint.0098091c': 'Brightens the subject when a bright light, such as a window, is behind it.',
+  'camera.hint.009a0901': 'Automatic or manual exposure control.',
+  'camera.hint.009a0902': 'How long the sensor gathers light: longer is brighter but blurrier.',
+  'camera.hint.009a0903': 'Lets the camera lower the frame rate in the dark for a brighter image.',
+  'camera.hint.009a0908': 'Moves the view left or right, if the camera supports it.',
+  'camera.hint.009a0909': 'Moves the view up or down, if the camera supports it.',
+  'camera.hint.009a090a': 'Manual focus distance; works when autofocus is off.',
+  'camera.hint.009a090c': 'The camera focuses on the subject by itself.',
+  'camera.hint.009a090d': 'Zooms the view in or out.',
+  'camera.hint.label': 'About: {name}'
 }
 
 export default en

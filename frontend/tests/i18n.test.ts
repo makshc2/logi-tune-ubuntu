@@ -3,10 +3,12 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { catalogs, detect, setLanguage, t } from '../src/i18n/index.ts'
 import { localizeScheme } from '../src/scheme-i18n.ts'
+import { CAMERA_HINT_IDS, closeHintState, hintKey, openHintState } from '../src/camera-hints.ts'
 
 const CYRILLIC = /[А-Яа-яІіЇїЄєҐґ]/
 const PLACEHOLDER = /\{(\w+)\}/g
 const MIGRATED_FILES: string[] = [
+  'camera-hints.ts',
   'scheme-i18n.ts',
   'App.vue', 'devices.ts', 'battery.ts', 'calendar.ts', 'CalendarPanel.vue', 'CameraPreview.vue',
   'useButtonAssignments.ts', 'button-draft.ts',
@@ -100,4 +102,25 @@ test('localizeScheme follows the active language', () => {
   } finally {
     setLanguage('uk')
   }
+})
+
+test('every camera control has a short hint in both catalogs', () => {
+  assert.equal(CAMERA_HINT_IDS.length, 17)
+  for (const id of CAMERA_HINT_IDS) {
+    const key = hintKey('v4l2_' + id)
+    assert.equal(key, `camera.hint.${id}`)
+    assert.ok(key! in catalogs.uk && key! in catalogs.en, id)
+    assert.doesNotMatch(catalogs.en[key!], CYRILLIC, id)
+    assert.ok(catalogs.en[key!].length < 90, id)
+  }
+  assert.equal(hintKey('dpi'), null)
+  assert.equal(hintKey('v4l2_00000000'), null)
+})
+
+test('hint state: click after mouseenter/focus keeps the tip open', () => {
+  assert.equal(openHintState('', 'a'), 'a')
+  assert.equal(openHintState('a', 'a'), 'a')
+  assert.equal(openHintState('a', 'b'), 'b')
+  assert.equal(closeHintState('a', 'a'), '')
+  assert.equal(closeHintState('b', 'a'), 'b')
 })
