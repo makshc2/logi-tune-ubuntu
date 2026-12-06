@@ -68,7 +68,6 @@ const en: Record<keyof typeof uk, string> = {
   'calendar.loading': 'Reading calendar…',
   'calendar.notConnected': 'Calendar is not connected.',
   'calendar.noMeetings.week': 'No meetings in the next seven days.',
-  'calendar.noMeetings.day': 'No meetings in the next 24 hours.',
   'calendar.join': 'Join',
   'calendar.noLink': 'no link',
   'calendar.settings': 'Calendar settings',

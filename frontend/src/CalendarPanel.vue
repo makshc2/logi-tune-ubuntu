@@ -51,7 +51,7 @@ onBeforeUnmount(() => {
     <p v-if="!state && !failure" role="status">{{ t('calendar.loading') }}</p>
     <p v-else-if="state && !state.connected" class="muted">{{ t('calendar.notConnected') }}</p>
     <template v-else-if="state?.connected">
-      <p v-if="!state.unavailable && !state.meetings.length" role="status">{{ state.source === 'system' ? t('calendar.noMeetings.week') : t('calendar.noMeetings.day') }}</p>
+      <p v-if="!state.unavailable && !state.meetings.length" role="status">{{ t('calendar.noMeetings.week') }}</p>
       <ul v-if="state.meetings.length" class="meetings">
         <li v-for="meeting in state.meetings" :key="meeting.id" class="setting-row">
           <span><strong>{{ meeting.title }}</strong><time>{{ range(meeting.start, meeting.end) }}</time></span>

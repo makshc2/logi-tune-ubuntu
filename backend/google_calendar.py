@@ -41,12 +41,16 @@ JOIN_EARLY = timedelta(minutes=10)
 MEETING_HOSTS = ("meet.google.com", "teams.microsoft.com", "teams.live.com", "zoom.us")
 LINK_PATTERN = re.compile(r"https://[^\s<>\"'\\)]+")
 EVENT_FIELDS = (
-    "summary,items(id,summary,status,start,end,hangoutLink,location,description,"
+    "nextPageToken,summary,items(id,summary,status,start,end,hangoutLink,location,description,"
     "conferenceData/entryPoints(entryPointType,uri),attendees(self,responseStatus))"
 )
 
 
 class CalendarError(Exception):
+    pass
+
+
+class AccessDenied(CalendarError):
     pass
 
 
@@ -90,12 +94,16 @@ class Snapshot:
     account: str
     meetings: list[Meeting]
     fetched: float = field(default_factory=time.monotonic)
+    unavailable: str | None = None
 
 
+_system_lock = threading.RLock()
+_system_cache: dict[str, Snapshot] = {}
 _lock = threading.RLock()
 _flow: Flow | None = None
 _access: tuple[str, float] | None = None
 _snapshot: Snapshot | None = None
+_snapshot_key = ""
 _feed: tuple[str | None] | None = None
 
 
@@ -228,7 +236,7 @@ def http_text(url: str) -> str:
             data = response.read(ICAL_LIMIT + 1)
     except urllib.error.HTTPError as error:
         if error.code in (301, 302, 303, 307, 308, 400, 401, 403, 404, 410):
-            raise CalendarError(t("api.calendar.address_rejected")) from None
+            raise AccessDenied(t("api.calendar.address_rejected")) from None
         raise CalendarError(t("api.calendar.http_error", code=error.code)) from None
     except (urllib.error.URLError, TimeoutError, OSError):
         raise CalendarError(t("api.calendar.offline")) from None
@@ -246,7 +254,6 @@ def feed_url() -> str | None:
 
 
 def fetch_feed(url: str, now: datetime | None = None, get=http_text) -> Snapshot:
-    global _snapshot
     account = feed_account(url)
     text = get(url)
     try:
@@ -254,7 +261,7 @@ def fetch_feed(url: str, now: datetime | None = None, get=http_text) -> Snapshot
     except ical_feed.FeedError as error:
         raise CalendarError(str(error)) from None
     if ical_feed.is_busy_only(text):
-        raise CalendarError(t("api.calendar.busy_only"))
+        raise AccessDenied(t("api.calendar.busy_only"))
     meetings = [
         Meeting(
             item["id"],
@@ -265,10 +272,7 @@ def fetch_feed(url: str, now: datetime | None = None, get=http_text) -> Snapshot
         )
         for item in items
     ]
-    snapshot = Snapshot(account, meetings)
-    with _lock:
-        _snapshot = snapshot
-    return snapshot
+    return Snapshot(account, meetings)
 
 
 def connect_feed(url: str, get=http_text) -> None:
@@ -276,10 +280,15 @@ def connect_feed(url: str, get=http_text) -> None:
     url = url.strip()
     if not valid_feed_url(url):
         raise CalendarError(t("api.calendar.ical_address"))
-    fetch_feed(url, get=get)
-    secret_store.store_ical(url)
-    write_pref("system_uid", "")
-    with _lock:
+    snapshot = fetch_feed(url, get=get)
+    with _lock, _system_lock:
+        secret_store.store_ical(url)
+        prefs = read_prefs()
+        prefs["system_uid"] = ""
+        prefs.pop("system_snapshots", None)
+        _system_cache.clear()
+        prefs["remote_snapshot"] = {"key": remote_key("ical", url), **snapshot_data(snapshot)}
+        write_prefs(prefs)
         _feed = (url,)
         _access = None
         _snapshot = None
@@ -399,14 +408,14 @@ def finish_flow(client: Client, state: str, code: str, error: str, post=http_pos
         access = tokens.get("access_token")
         if not refresh or not access or SCOPE not in str(tokens.get("scope", "")).split():
             raise CalendarError(t("api.calendar.scope_missing"))
-        secret_store.store(refresh)
-        write_pref("system_uid", "oauth")
+        with _lock:
+            secret_store.store(refresh)
+            write_pref("system_uid", "oauth")
+            _access = (access, time.monotonic() + int(tokens.get("expires_in", 3600)) - 60)
+            _snapshot = None
     except (CalendarError, OSError) as failure:
         log.warning("Підключення календаря не вдалося (%s)", type(failure).__name__)
         return False, t("api.calendar.signin_failed", reason=failure)
-    with _lock:
-        _access = (access, time.monotonic() + int(tokens.get("expires_in", 3600)) - 60)
-        _snapshot = None
     return True, t("api.calendar.login_done")
 
 
@@ -500,40 +509,105 @@ def parse_events(payload: dict[str, Any]) -> list[Meeting]:
 
 
 def fetch(client: Client, now: datetime | None = None, get=http_get, post=http_post) -> Snapshot:
-    global _snapshot
     now = now or datetime.now(UTC)
-    query = urllib.parse.urlencode(
-        {
-            "timeMin": now.isoformat(),
-            "timeMax": (now + timedelta(hours=24)).isoformat(),
-            "singleEvents": "true",
-            "orderBy": "startTime",
-            "maxResults": "15",
-            "fields": EVENT_FIELDS,
-        }
-    )
-    for attempt in (0, 1):
-        token = access_token(client, post, force=bool(attempt))
-        reply = get(f"{API_URL}?{query}", {"Authorization": f"Bearer {token}"})
-        status = reply.get("http_status")
-        if status == 401 and not attempt:
-            continue
-        if status in (401, 403):
-            raise CalendarError(t("api.calendar.access_denied"))
-        if status:
-            raise CalendarError(t("api.calendar.http_error", code=status))
-        break
-    snapshot = Snapshot(str(reply.get("summary", "")), parse_events(reply))
-    with _lock:
-        _snapshot = snapshot
-    return snapshot
+    params = {
+        "timeMin": now.isoformat(),
+        "timeMax": (now + ical_feed.WINDOW).isoformat(),
+        "singleEvents": "true",
+        "orderBy": "startTime",
+        "maxResults": "250",
+        "fields": EVENT_FIELDS,
+    }
+    meetings = {}
+    account = ""
+    seen_tokens = set()
+    while True:
+        url = f"{API_URL}?{urllib.parse.urlencode(params)}"
+        for attempt in (0, 1):
+            token = access_token(client, post, force=bool(attempt))
+            reply = get(url, {"Authorization": f"Bearer {token}"})
+            status = reply.get("http_status")
+            if status == 401 and not attempt:
+                continue
+            if status in (401, 403):
+                raise AccessDenied(t("api.calendar.access_denied"))
+            if status:
+                raise CalendarError(t("api.calendar.http_error", code=status))
+            break
+        account = account or str(reply.get("summary", ""))
+        meetings.update((meeting.id, meeting) for meeting in parse_events(reply))
+        page = reply.get("nextPageToken")
+        if not page:
+            break
+        if page in seen_tokens:
+            raise CalendarError(t("api.calendar.pagination_failed"))
+        seen_tokens.add(page)
+        params["pageToken"] = page
+    return Snapshot(account, sorted(meetings.values(), key=lambda m: (m.start, m.id)))
 
 
-def cached_or_fetch(client: Client, get=http_get, post=http_post) -> Snapshot:
+def remote_key(source: str, identity: str) -> str:
+    return source + ":" + hashlib.sha256(identity.encode()).hexdigest()
+
+
+def save_remote(key: str, snapshot: Snapshot) -> None:
+    with _system_lock:
+        prefs = read_prefs()
+        value = {"key": key, **snapshot_data(snapshot)}
+        if prefs.get("remote_snapshot") != value:
+            prefs["remote_snapshot"] = value
+            try:
+                write_prefs(prefs)
+            except OSError:
+                log.warning("Не вдалося зберегти локальну копію календаря")
+
+
+def remote_snapshot(key: str, load, fresh: bool) -> Snapshot:
+    global _snapshot, _snapshot_key
     with _lock:
-        if _snapshot and time.monotonic() - _snapshot.fetched < CACHE_SECONDS:
-            return _snapshot
-    return fetch(client, get=get, post=post)
+        cached = _snapshot if _snapshot_key == key else None
+        if not fresh and cached and time.monotonic() - cached.fetched < CACHE_SECONDS:
+            return cached
+        try:
+            snapshot = load()
+        except (NotConnected, AccessDenied):
+            _snapshot = None
+            clear_remote()
+            raise
+        except (CalendarError, OSError) as error:
+            saved = read_prefs().get("remote_snapshot")
+            if cached is None and isinstance(saved, dict) and saved.get("key") == key:
+                cached = restore_snapshot(saved)
+            if cached is None:
+                raise
+            now = datetime.now(UTC)
+            return Snapshot(
+                cached.account,
+                [m for m in cached.meetings if m.end > now and m.start < now + ical_feed.WINDOW],
+                unavailable=t("api.calendar.remote_cached", reason=str(error)),
+            )
+        save_remote(key, snapshot)
+        _snapshot, _snapshot_key = snapshot, key
+        return snapshot
+
+
+def clear_remote() -> None:
+    with _system_lock:
+        prefs = read_prefs()
+        if prefs.pop("remote_snapshot", None) is not None:
+            write_prefs(prefs)
+
+
+def cached_or_fetch(client: Client, get=http_get, post=http_post, *, fresh=False) -> Snapshot:
+    with _lock:
+        mode = read_prefs().get("system_uid")
+        if mode != "oauth" and (mode or feed_url()):
+            raise NotConnected(t("api.calendar.not_connected"))
+        refresh = secret_store.lookup()
+        if not refresh:
+            raise NotConnected(t("api.calendar.not_connected"))
+        key = remote_key("oauth", client.client_id + "\0" + refresh)
+        return remote_snapshot(key, lambda: fetch(client, get=get, post=post), fresh)
 
 
 def joinable(meetings: list[Meeting], now: datetime | None = None) -> Meeting | None:
@@ -583,13 +657,14 @@ def disconnect(post=http_post) -> None:
             close_flow(_flow)
             _flow = None
         _access, _snapshot = None, None
+        clear_remote()
+        secret_store.clear()
+        secret_store.clear_ical()
     if refresh:
         try:
             post(REVOKE_URL, {"token": refresh})
         except CalendarError:
             log.warning("Google не підтвердив відкликання токена")
-    secret_store.clear()
-    secret_store.clear_ical()
 
 
 def read_prefs() -> dict[str, Any]:
@@ -601,10 +676,20 @@ def read_prefs() -> dict[str, Any]:
 
 
 def write_pref(key: str, value: bool | str) -> None:
+    with _system_lock:
+        data = read_prefs()
+        if key == "system_uid":
+            data.pop("remote_snapshot", None)
+        if key == "system_uid" and value in ("", "disabled", "oauth"):
+            data.pop("system_snapshots", None)
+            _system_cache.clear()
+        data[key] = value
+        write_prefs(data)
+
+
+def write_prefs(data: dict[str, Any]) -> None:
     folder = state_dir()
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
-    data = read_prefs()
-    data[key] = value
     with tempfile.NamedTemporaryFile(dir=folder, mode="w", delete=False) as tmp:
         try:
             json.dump(data, tmp)
@@ -630,9 +715,9 @@ def meeting_rows(snapshot: Snapshot) -> list[dict[str, Any]]:
 
 def feed_snapshot(url: str, get=http_text, *, fresh: bool = False) -> Snapshot:
     with _lock:
-        if not fresh and _snapshot and time.monotonic() - _snapshot.fetched < CACHE_SECONDS:
-            return _snapshot
-    return fetch_feed(url, get=get)
+        if read_prefs().get("system_uid") not in (None, "") or url != feed_url():
+            raise NotConnected(t("api.calendar.not_connected"))
+        return remote_snapshot(remote_key("ical", url), lambda: fetch_feed(url, get=get), fresh)
 
 
 def system_query(*args: str):
@@ -659,7 +744,7 @@ def system_uids() -> list[str]:
 
 
 def one_system_snapshot(uid: str, now: datetime) -> Snapshot:
-    window = timedelta(days=7)
+    window = ical_feed.WINDOW
     result = system_query(uid, now.isoformat(), str(window.days))
     text = "BEGIN:VCALENDAR\n" + "\n".join(result["events"]) + "\nEND:VCALENDAR"
     items = ical_feed.parse_feed(text, result["account"], now, window=window)
@@ -678,26 +763,96 @@ def one_system_snapshot(uid: str, now: datetime) -> Snapshot:
     )
 
 
+def restore_snapshot(data: dict) -> Snapshot | None:
+    try:
+        meetings = []
+        for row in data["meetings"]:
+            start = datetime.fromisoformat(row["start"])
+            end = datetime.fromisoformat(row["end"])
+            if start.tzinfo is None or end.tzinfo is None:
+                return None
+            meeting = Meeting(row["id"], row["title"], start, end, row["link"])
+            if not all(isinstance(v, str) for v in (meeting.id, meeting.title)):
+                return None
+            if meeting.link is not None and not isinstance(meeting.link, str):
+                return None
+            meetings.append(meeting)
+        if isinstance(data["account"], str):
+            return Snapshot(data["account"], meetings)
+    except (KeyError, TypeError, ValueError):
+        pass
+    return None
+
+
+def remember_system_snapshot(uid: str, snapshot: Snapshot, saved: dict) -> None:
+    _system_cache[uid] = snapshot
+    saved[uid] = snapshot_data(snapshot)
+
+
+def snapshot_data(snapshot: Snapshot) -> dict:
+    return {
+        "account": snapshot.account,
+        "meetings": [
+            {
+                "id": m.id,
+                "title": m.title,
+                "start": m.start.isoformat(),
+                "end": m.end.isoformat(),
+                "link": m.link,
+            }
+            for m in snapshot.meetings
+        ],
+    }
+
+
 def system_snapshot(uid: str, now: datetime | None = None) -> Snapshot:
     """Meetings of one or several (comma-separated) system calendars, merged by start time."""
     now = now or datetime.now(UTC)
     names: list[str] = []
     meetings: dict[str, Meeting] = {}
     failure: CalendarError | None = None
-    for one in uid.split(","):
-        try:
-            snapshot = one_system_snapshot(one, now)
-        except CalendarError as error:
-            log.warning("Системний календар %s недоступний", one)
-            failure = error
-            continue
-        names.append(snapshot.account)
-        for meeting in snapshot.meetings:
-            # The same invitation can sit in both calendars; keep one copy.
-            meetings.setdefault(meeting.id, meeting)
+    stale: list[Meeting] = []
+    with _system_lock:
+        prefs = read_prefs()
+        previous = prefs.get("system_snapshots", {})
+        saved = previous.copy() if isinstance(previous, dict) else {}
+        connected = str(prefs.get("system_uid", "")).split(",")
+        for one in uid.split(","):
+            if one not in connected:
+                continue
+            try:
+                snapshot = one_system_snapshot(one, now)
+            except CalendarError as error:
+                log.warning("Системний календар %s недоступний", one)
+                failure = error
+                cached = _system_cache.get(one) or restore_snapshot(saved.get(one, {}))
+                if cached:
+                    names.append(cached.account)
+                    stale.extend(
+                        m
+                        for m in cached.meetings
+                        if m.end > now and m.start < now + ical_feed.WINDOW
+                    )
+                continue
+            remember_system_snapshot(one, snapshot, saved)
+            names.append(snapshot.account)
+            for meeting in snapshot.meetings:
+                meetings.setdefault(meeting.id, meeting)
+        if saved != previous:
+            prefs["system_snapshots"] = saved
+            try:
+                write_prefs(prefs)
+            except OSError:
+                log.warning("Не вдалося зберегти локальну копію системних календарів")
     if failure and not names:
         raise failure
-    return Snapshot(", ".join(names), sorted(meetings.values(), key=lambda m: (m.start, m.id)))
+    for meeting in stale:
+        meetings.setdefault(meeting.id, meeting)
+    return Snapshot(
+        ", ".join(names),
+        sorted(meetings.values(), key=lambda m: (m.start, m.id)),
+        unavailable=t("api.calendar.system_partial") if failure else None,
+    )
 
 
 def available_system() -> list[dict[str, str]]:
@@ -709,8 +864,14 @@ def available_system() -> list[dict[str, str]]:
 def refresh_system() -> bool:
     """Ask GNOME's calendar server to pull new events now. Returns whether it was asked."""
     uids = system_uids()
+    failure = None
     for uid in uids:
-        system_query("--refresh", uid)
+        try:
+            system_query("--refresh", uid)
+        except CalendarError as error:
+            failure = error
+    if failure:
+        raise failure
     return bool(uids)
 
 
@@ -719,10 +880,17 @@ def connect_system(uid: str) -> str:
     if "," in uid:
         raise CalendarError(t("api.calendar.bad_uid"))
     snapshot = one_system_snapshot(uid, datetime.now(UTC))
-    uids = system_uids()
-    if uid not in uids:
-        uids.append(uid)
-    write_pref("system_uid", ",".join(uids))
+    with _lock, _system_lock:
+        prefs = read_prefs()
+        uids = system_uids()
+        if uid not in uids:
+            uids.append(uid)
+        prefs.pop("remote_snapshot", None)
+        prefs["system_uid"] = ",".join(uids)
+        if not isinstance(prefs.get("system_snapshots"), dict):
+            prefs["system_snapshots"] = {}
+        remember_system_snapshot(uid, snapshot, prefs["system_snapshots"])
+        write_prefs(prefs)
     return t("api.calendar.system_connected", account=snapshot.account)
 
 
@@ -741,7 +909,11 @@ def status_page(get=http_get, post=http_post, feed_get=http_text) -> dict[str, A
         page.update(source="system", connected=True, configured=True)
         try:
             snapshot = system_snapshot(uid)
-            page.update(account=snapshot.account, meetings=meeting_rows(snapshot))
+            page.update(
+                account=snapshot.account,
+                meetings=meeting_rows(snapshot),
+                unavailable=snapshot.unavailable,
+            )
         except CalendarError as error:
             page["unavailable"] = str(error)
         return page
@@ -764,7 +936,11 @@ def status_page(get=http_get, post=http_post, feed_get=http_text) -> dict[str, A
         except CalendarError as error:
             page["unavailable"] = str(error)
             return page
-        page.update(account=snapshot.account, meetings=meeting_rows(snapshot))
+        page.update(
+            account=snapshot.account,
+            meetings=meeting_rows(snapshot),
+            unavailable=snapshot.unavailable,
+        )
         return page
     try:
         client = load_client()
@@ -783,6 +959,7 @@ def status_page(get=http_get, post=http_post, feed_get=http_text) -> dict[str, A
     page.update(
         connected=True,
         source="oauth",
+        unavailable=snapshot.unavailable,
         account=snapshot.account,
         meetings=meeting_rows(snapshot),
     )
@@ -799,7 +976,7 @@ def current_snapshot(
         return system_snapshot(uid)
     if uid != "oauth" and (url := feed_url()):
         return feed_snapshot(url, feed_get, fresh=fresh)
-    return fetch(load_client(), get=get, post=post)
+    return cached_or_fetch(load_client(), get, post, fresh=fresh)
 
 
 def join(

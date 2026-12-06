@@ -66,7 +66,6 @@ export default {
   'calendar.loading': 'Зчитування календаря…',
   'calendar.notConnected': 'Календар не підключено.',
   'calendar.noMeetings.week': 'Зустрічей на найближчі сім днів немає.',
-  'calendar.noMeetings.day': 'Зустрічей у найближчі 24 години немає.',
   'calendar.join': 'Приєднатися',
   'calendar.noLink': 'без посилання',
   'calendar.settings': 'Налаштування календаря',

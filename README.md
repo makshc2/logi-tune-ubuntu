@@ -80,7 +80,7 @@ The panel also shows a **Repair PCM** button when the value deviates.
 
 ## Google Calendar
 
-The dock page can show meetings for the next 24 hours and open Meet, Teams or Zoom links. Access is read-only. Connect with a secret iCal address (no Google Cloud project) or your own OAuth Desktop client (`calendar.events.readonly`). Secrets are stored in GNOME Keyring, never in the repository, state files or logs. See [docs/calendar-google.md](docs/calendar-google.md) (Ukrainian).
+The dock page can show meetings for the next seven days and open Meet, Teams or Zoom links. Access is read-only. Connect with a secret iCal address (no Google Cloud project) or your own OAuth Desktop client (`calendar.events.readonly`). Secrets are stored in GNOME Keyring, never in the repository, state files or logs. See [docs/calendar-google.md](docs/calendar-google.md) (Ukrainian).
 
 This is the only part that talks to the cloud: `accounts.google.com`, `oauth2.googleapis.com` and `www.googleapis.com`; other hosts are rejected.
 

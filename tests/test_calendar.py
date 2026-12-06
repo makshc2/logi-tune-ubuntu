@@ -1,5 +1,7 @@
 import json
 import logging
+import subprocess
+import sys
 import urllib.error
 import urllib.request
 from datetime import UTC, datetime, timedelta
@@ -499,7 +501,13 @@ def test_two_system_calendars_are_merged_without_duplicates(monkeypatch):
     assert cal.refresh_system() and refreshed == ["work", "home"]
     # One calendar going away must not hide the other.
     del feeds["home"]
-    assert [m["title"] for m in cal.status_page()["meetings"]] == ["Shared", "Work"]
+    page = cal.status_page()
+    assert page["unavailable"]
+    assert [m["title"] for m in page["meetings"]] == ["Shared", "Home", "Work"]
+    feeds["home"] = {"events": [], "name": "Home"}
+    page = cal.status_page()
+    assert page["unavailable"] is None
+    assert [m["title"] for m in page["meetings"]] == ["Shared", "Work"]
     with pytest.raises(cal.CalendarError):
         cal.connect_system("work,home")
     cal.disconnect()
@@ -519,3 +527,128 @@ def test_stale_login_message_follows_language(isolated, monkeypatch):
     i18n.reset_cache()
     en = cal.finish_flow(client, "state", "code", "")[1]
     assert en == "The sign-in request is outdated or does not belong to this panel."
+
+
+def test_refresh_continues_after_source_error(monkeypatch):
+    called = []
+
+    def refresh(_, uid):
+        called.append(uid)
+        if uid == "work":
+            raise cal.CalendarError("offline")
+
+    monkeypatch.setattr(cal, "system_uids", lambda: ["work", "home"])
+    monkeypatch.setattr(cal, "system_query", refresh)
+    with pytest.raises(cal.CalendarError, match="offline"):
+        cal.refresh_system()
+    assert called == ["work", "home"]
+
+
+def test_fetch_follows_page_token_after_filtered_page(isolated):
+    isolated.secret = "refresh"
+
+    def get(url, headers):
+        query = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)
+        assert query["timeMin"] == [NOW.isoformat()]
+        assert query["timeMax"] == [(NOW + timedelta(days=7)).isoformat()]
+        assert "nextPageToken" in query["fields"][0]
+        if "pageToken" not in query:
+            return {"summary": "Work", "items": [{"status": "cancelled"}], "nextPageToken": "p+2"}
+        assert query["pageToken"] == ["p+2"]
+        return {
+            "items": [
+                event(str(i), NOW.isoformat(), (NOW + timedelta(hours=1)).isoformat())
+                for i in range(20)
+            ]
+        }
+
+    snapshot = cal.fetch(CLIENT, NOW, get, lambda *_: tokens())
+    assert snapshot.account == "Work"
+    assert {m.id for m in snapshot.meetings} == {str(i) for i in range(20)}
+
+
+def test_system_meetings_survive_service_restart(monkeypatch):
+    now = datetime.now(UTC)
+
+    def meeting(uid, hours):
+        start = now + timedelta(hours=hours)
+        return cal.Meeting(
+            uid, uid, start, start + timedelta(minutes=30), "https://meet.google.com/abc"
+        )
+
+    upcoming = meeting("upcoming", 1)
+    events = [upcoming, meeting("ended", -1)]
+    monkeypatch.setattr(cal, "one_system_snapshot", lambda *_: cal.Snapshot("Work", events))
+    cal.connect_system("work")
+
+    def cold_start():
+        # New interpreter with the same state directory and an unreachable calendar server.
+        script = """
+import json
+from backend import google_calendar as cal
+def offline(*args):
+    raise cal.CalendarError("offline")
+cal.system_query = offline
+print(json.dumps(cal.status_page()))
+"""
+        return json.loads(subprocess.check_output([sys.executable, "-c", script], text=True))
+
+    page = cold_start()
+    assert page["account"] == "Work" and page["unavailable"]
+    assert page["meetings"] == cal.meeting_rows(cal.Snapshot("Work", [upcoming]))
+    events.clear()
+    assert cal.status_page()["unavailable"] is None
+    assert cold_start()["meetings"] == []
+    cal.disconnect()
+    assert "system_snapshots" not in cal.read_prefs()
+
+
+@pytest.mark.parametrize("source", ["oauth", "ical"])
+def test_remote_calendar_offline_after_restart(source, isolated):
+    # Each subprocess gets a fresh module cache and the same credential fixture and state folder.
+    write_client()
+    script = """
+import json, sys
+from datetime import UTC, datetime, timedelta
+from backend import google_calendar as cal
+source, step = sys.argv[1:]
+url = "https://calendar.google.com/calendar/ical/work/private-test/basic.ics"
+credential = "test-refresh-token"
+if step == "changed":
+    url = url.replace("private-test", "private-new")
+    credential += "-new"
+cal.secret_store.lookup = lambda: credential if source == "oauth" else None
+cal.secret_store.lookup_ical = lambda: url if source == "ical" else None
+def offline(*args):
+    raise cal.CalendarError("offline")
+now = datetime.now(UTC)
+start = now + timedelta(days=6, hours=23)
+end = start + timedelta(minutes=30)
+def get(*args):
+    if step != "online":
+        return offline()
+    return {"summary":"Work","items":[{"id":"call","summary":"Sync",
+        "start":{"dateTime":start.isoformat()},"end":{"dateTime":end.isoformat()}}]}
+def feed(*args):
+    if step != "online":
+        return offline()
+    return f"BEGIN:VCALENDAR\\nBEGIN:VEVENT\\nUID:call\\nSUMMARY:Sync\\nDTSTART:{start:%Y%m%dT%H%M%SZ}\\nDTEND:{end:%Y%m%dT%H%M%SZ}\\nEND:VEVENT\\nEND:VCALENDAR"
+post = (lambda *_: {"access_token":"temporary-access"}) if step == "online" else offline
+print(json.dumps(cal.status_page(get, post, feed)))
+"""
+
+    def run(step):
+        return json.loads(subprocess.check_output([sys.executable, "-c", script, source, step]))
+
+    online = run("online")
+    assert online["source"] == source and len(online["meetings"]) == 1
+    offline = run("offline")
+    assert offline["source"] == source and offline["unavailable"] and offline["connected"]
+    assert offline["meetings"] == online["meetings"]
+    assert not run("changed")["meetings"]
+    saved = cal.prefs_path().read_text()
+    assert all(
+        secret not in saved for secret in ("private-test", "test-refresh-token", "temporary-access")
+    )
+    cal.disconnect()
+    assert "remote_snapshot" not in cal.read_prefs()

@@ -10,8 +10,7 @@ from .i18n import t
 
 log = logging.getLogger(__name__)
 
-WINDOW = timedelta(hours=24)
-MAX_RESULTS = 15
+WINDOW = timedelta(days=7)
 MAX_SCAN_DAYS = 366 * 30
 FREQUENCIES = {"DAILY", "WEEKLY", "MONTHLY", "YEARLY"}
 SUPPORTED_RULE_KEYS = {
@@ -23,6 +22,7 @@ SUPPORTED_RULE_KEYS = {
     "BYMONTHDAY",
     "BYMONTH",
     "WKST",
+    "BYSETPOS",
 }
 WEEKDAYS = {"MO": 0, "TU": 1, "WE": 2, "TH": 3, "FR": 4, "SA": 5, "SU": 6}
 DAY_PATTERN = re.compile(r"([+-]?\d{1,2})?(MO|TU|WE|TH|FR|SA|SU)")
@@ -53,6 +53,7 @@ class Rule:
     days: tuple[tuple[int | None, int], ...]
     month_days: tuple[int, ...]
     months: tuple[int, ...]
+    positions: tuple[int, ...]
     week_start: int
 
 
@@ -177,6 +178,11 @@ def parse_rule(prop: Prop, start: datetime) -> Rule | None:
         )
         month_days = tuple(int(item) for item in fields.get("BYMONTHDAY", "").split(",") if item)
         months = tuple(int(item) for item in fields.get("BYMONTH", "").split(",") if item)
+        positions = tuple(int(p) for p in fields.get("BYSETPOS", "").split(",") if p)
+        if positions and (
+            fields["FREQ"] != "MONTHLY" or any(not 0 < abs(p) <= 366 for p in positions)
+        ):
+            return None
         until = None
         if "UNTIL" in fields:
             until = parse_stamp(Prop("UNTIL", {"TZID": ""}, fields["UNTIL"]), fields["UNTIL"])
@@ -196,6 +202,7 @@ def parse_rule(prop: Prop, start: datetime) -> Rule | None:
         days,
         month_days,
         months,
+        positions,
         WEEKDAYS.get(fields.get("WKST", "MO"), 0),
     )
 
@@ -207,7 +214,10 @@ def week_floor(day: date, week_start: int) -> date:
 def month_day_matches(rule: Rule, day: date, start: date) -> bool:
     size = calendar.monthrange(day.year, day.month)[1]
     if rule.month_days:
-        return any(day.day == (item if item > 0 else size + item + 1) for item in rule.month_days)
+        if not any(day.day == (item if item > 0 else size + item + 1) for item in rule.month_days):
+            return False
+        if not rule.days:
+            return True
     if rule.days:
         for ordinal, weekday in rule.days:
             if day.weekday() != weekday:
@@ -237,7 +247,20 @@ def matches(rule: Rule, day: date, start: date) -> bool:
         return weeks % rule.interval == 0 and day.weekday() in (weekdays or {start.weekday()})
     if rule.freq == "MONTHLY":
         months = (day.year - start.year) * 12 + day.month - start.month
-        return months % rule.interval == 0 and month_day_matches(rule, day, start)
+        if months % rule.interval or not month_day_matches(rule, day, start):
+            return False
+        if not rule.positions:
+            return True
+        candidates = [
+            number
+            for number in range(1, calendar.monthrange(day.year, day.month)[1] + 1)
+            if month_day_matches(rule, day.replace(day=number), start)
+        ]
+        return any(
+            candidates[p - 1 if p > 0 else p] == day.day
+            for p in rule.positions
+            if abs(p) <= len(candidates)
+        )
     if (day.year - start.year) % rule.interval:
         return False
     if not rule.months and not rule.days and not rule.month_days and day.month != start.month:
@@ -393,4 +416,4 @@ def parse_feed(
     if skipped:
         log.warning("Подій календаря пропущено через непідтримуваний формат: %d", skipped)
     found.sort(key=lambda item: item["start"])
-    return found[:MAX_RESULTS]
+    return found

@@ -56,7 +56,7 @@ def test_timezone_is_applied_with_dst():
 def test_window_cancelled_allday_and_declined_are_filtered():
     text = calendar_text(
         event("DTSTART:20261204T100000Z", "DTEND:20261204T110000Z", uid="past"),
-        event("DTSTART:20261206T100000Z", "DTEND:20261206T110000Z", uid="far"),
+        event("DTSTART:20261211T120000Z", "DTEND:20261211T130000Z", uid="far"),
         event("DTSTART:20261204T140000Z", "DTEND:20261204T150000Z", "STATUS:CANCELLED", uid="x"),
         event("DTSTART;VALUE=DATE:20261204", "DTEND;VALUE=DATE:20261205", uid="allday"),
         event(
@@ -80,9 +80,10 @@ def test_daily_recurrence_respects_exdate():
         )
     )
     now = datetime(2026, 12, 4, 10, 0, tzinfo=UTC)
-    assert ical_feed.parse_feed(text, ACCOUNT, now) == []
+    later = [f"2026-12-{day:02} 09:00" for day in range(6, 12)]
+    assert starts(ical_feed.parse_feed(text, ACCOUNT, now)) == later
     plain = text.replace("EXDATE:20261205T090000Z\r\n", "")
-    assert starts(ical_feed.parse_feed(plain, ACCOUNT, now)) == ["2026-12-05 09:00"]
+    assert starts(ical_feed.parse_feed(plain, ACCOUNT, now)) == ["2026-12-05 09:00", *later]
 
 
 def test_weekly_byday_interval_and_local_wall_clock():
@@ -96,7 +97,10 @@ def test_weekly_byday_interval_and_local_wall_clock():
     off_week = datetime(2026, 12, 3, 0, 0, tzinfo=UTC)
     assert ical_feed.parse_feed(text, ACCOUNT, off_week) == []
     on_week = datetime(2026, 12, 10, 0, 0, tzinfo=UTC)
-    assert starts(ical_feed.parse_feed(text, ACCOUNT, on_week)) == ["2026-12-10 08:00"]
+    assert starts(ical_feed.parse_feed(text, ACCOUNT, on_week)) == [
+        "2026-12-10 08:00",
+        "2026-12-11 08:00",
+    ]
     friday = datetime(2026, 12, 11, 0, 0, tzinfo=UTC)
     assert starts(ical_feed.parse_feed(text, ACCOUNT, friday)) == ["2026-12-11 08:00"]
 
@@ -160,7 +164,9 @@ def test_overridden_instance_replaces_the_original():
     )
     now = datetime(2026, 12, 5, 0, 0, tzinfo=UTC)
     items = ical_feed.parse_feed(calendar_text(master, moved), ACCOUNT, now)
-    assert [(i["summary"], i["start"].hour) for i in items] == [("Standup moved", 12)]
+    assert [(i["summary"], i["start"].hour) for i in items] == [("Standup moved", 12)] + [
+        ("Standup", 9)
+    ] * 6
 
 
 def test_unsupported_rule_and_unknown_timezone_do_not_break_the_feed():
@@ -168,7 +174,7 @@ def test_unsupported_rule_and_unknown_timezone_do_not_break_the_feed():
         event(
             "DTSTART:20261204T140000Z",
             "DTEND:20261204T150000Z",
-            "RRULE:FREQ=MONTHLY;BYSETPOS=1;BYDAY=MO",
+            "RRULE:FREQ=MONTHLY;BYHOUR=14;BYDAY=MO",
             uid="odd",
         ),
         event(
@@ -353,3 +359,19 @@ def test_busy_only_feed_is_recognised_and_not_connected(isolated):
     isolated.ical = URL
     page = cal.status_page(feed_get=feed(busy))
     assert page["connected"] and "лише зайнятість" in page["unavailable"] and not page["meetings"]
+
+
+def test_last_day_of_month_and_crowded_calendar():
+    events = [
+        event(
+            "DTSTART:20240831T130000Z",
+            "DURATION:PT1H",
+            "RRULE:FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR,SA,SU;BYSETPOS=-1",
+        )
+    ]
+    events.extend(
+        event("DTSTART:20261231T150000Z", "DURATION:PT1H", uid=f"single{i}") for i in range(20)
+    )
+    items = ical_feed.parse_feed(calendar_text(*events), now=datetime(2026, 12, 31, tzinfo=UTC))
+    assert len(items) == 21
+    assert items[0]["id"] == "evt1@20261231T130000Z"

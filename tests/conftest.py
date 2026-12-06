@@ -45,6 +45,7 @@ def isolated(monkeypatch, tmp_path):
     monkeypatch.setattr(cal, "_flow", None)
     monkeypatch.setattr(cal, "_access", None)
     monkeypatch.setattr(cal, "_snapshot", None)
+    monkeypatch.setattr(cal, "_system_cache", {})
     yield vault
     if cal._flow:
         cal.close_flow(cal._flow)
