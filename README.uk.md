@@ -158,6 +158,10 @@ uv run --locked ruff check backend desktop tests
 
 Для відновлення з PCM нижче 99 використано автономний тест із підставним скриптом.
 
+## Підтримка і звіти про помилки
+
+Знайшли помилку? [Створіть issue](https://github.com/makshc2/logi-tune-ubuntu/issues/new/choose) і заповніть форму (версія, версія Ubuntu, пристрої, журнал): `journalctl --user -u logi-tune-ubuntu.service -b --no-pager | tail -100`. Перед публікацією приберіть приватне: посилання iCal, токени, назви календарів і зустрічей, серійні номери. Про вразливості пишіть приватно через [форму advisory](https://github.com/makshc2/logi-tune-ubuntu/security/advisories/new), див. [SECURITY.md](SECURITY.md).
+
 ## Ліцензія
 
 Застосунок поширюється за [GNU GPL версії 3](LICENSE). Сторонні залежності зберігають власні ліцензії. Бінарники, моделі й прошивки Logitech до складу проєкту не входять.

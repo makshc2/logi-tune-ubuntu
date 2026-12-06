@@ -117,6 +117,18 @@ The panel, the tray indicator and the service messages support Ukrainian (`uk`) 
 - The tray indicator and the GUI window pick up a change within 15 seconds.
 - To add a new text, add the key to `frontend/src/i18n/uk.ts` and `en.ts` (panel) or `backend/locales/uk.json` and `en.json` (service, tray, window). Parity tests fail when a key or placeholder is missing in one catalog.
 
+## Support and bug reports
+
+Found a problem? [Open an issue](https://github.com/makshc2/logi-tune-ubuntu/issues/new/choose) and fill in the form (version, Ubuntu version, devices, logs). Useful commands:
+
+```sh
+dpkg -s logi-tune-ubuntu | grep ^Version        # or: git describe --tags
+journalctl --user -u logi-tune-ubuntu.service -b --no-pager | tail -100
+lsusb | grep 046d
+```
+
+Before posting, remove anything private from logs: iCal URLs, tokens, calendar or meeting names, device serial numbers. For security problems use the [private advisory form](https://github.com/makshc2/logi-tune-ubuntu/security/advisories/new) and read [SECURITY.md](SECURITY.md). This is a spare-time project: replies may take a while, and only the hardware listed above is supported.
+
 ## Security model
 
 The service listens on `127.0.0.1:8765` only and has no authentication: any local process can use it. Write requests and the camera stream require the `X-Logi-Request: 1` header, which the app window sends automatically. Do not expose the port to the network.

@@ -1,0 +1,31 @@
+name: Device or hardware revision not supported
+description: My Logitech device is not detected or only partly works
+labels: [hardware]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Only the devices listed in the README are supported. Reports about other models or revisions help a lot, but there is no guarantee they can be added. Please do not paste serial numbers.
+  - type: input
+    id: device
+    attributes:
+      label: Device model and firmware
+      placeholder: "Logi Dock, firmware 1.6.28"
+    validations: {required: true}
+  - type: textarea
+    id: lsusb
+    attributes:
+      label: Output of `lsusb | grep 046d`
+      render: shell
+    validations: {required: true}
+  - type: textarea
+    id: what
+    attributes:
+      label: What is missing or wrong?
+    validations: {required: true}
+  - type: input
+    id: system
+    attributes:
+      label: Ubuntu version and session
+      placeholder: "Ubuntu 24.04.2, wayland"
+    validations: {required: true}

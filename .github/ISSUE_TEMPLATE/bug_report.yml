@@ -1,0 +1,49 @@
+name: Bug report
+description: Something does not work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Please **do not paste** your secret iCal URL, OAuth client files, tokens, or calendar/meeting names. Device serial numbers can be removed too.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: "`dpkg -s logi-tune-ubuntu | grep ^Version`, or `git describe --tags` in your clone"
+      placeholder: "0.1.1-1"
+    validations: {required: true}
+  - type: dropdown
+    id: install
+    attributes:
+      label: How did you install it?
+      options: [".deb package", "install/install.sh (git clone)", "Other"]
+    validations: {required: true}
+  - type: input
+    id: system
+    attributes:
+      label: Ubuntu version and session
+      description: "`lsb_release -d` and `echo $XDG_SESSION_TYPE` (wayland/x11)"
+      placeholder: "Ubuntu 24.04.2, wayland"
+    validations: {required: true}
+  - type: input
+    id: devices
+    attributes:
+      label: Devices involved
+      description: "Model and connection, e.g. MX Master 3S over Bolt; output of `lsusb | grep 046d` helps"
+    validations: {required: true}
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations: {required: true}
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: "`journalctl --user -u logi-tune-ubuntu.service -b --no-pager | tail -100`"
+      render: shell

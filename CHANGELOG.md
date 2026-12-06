@@ -4,6 +4,9 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+- Issue templates (bug report, unsupported device), `SECURITY.md` and a Support section in the README.
+
 ## [0.1.1] - 2026-12-06
 
 ### Added
