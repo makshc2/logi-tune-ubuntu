@@ -217,7 +217,7 @@ input[type=range]:disabled { opacity: .65; }
 .hint-info { flex: none; width: 18px; height: 18px; min-height: 0; margin: 0 4px; padding: 0; border-radius: 50%; border: 1px solid var(--muted); background: transparent; color: var(--muted); font: italic 700 11px serif; line-height: 1; vertical-align: middle; }
 .setting-value .hint-info { margin-right: auto; }
 .setting-row:has(.hint-tip) { position: relative; }
-.setting-row .hint-tip { position: absolute; z-index: 20; left: 8px; right: 8px; top: calc(100% - 4px); padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: #262626; box-shadow: 0 6px 18px rgb(0 0 0 / 45%); color: var(--ink); font-size: 12px; line-height: 1.35; pointer-events: none; }
+.setting-row .hint-tip { position: absolute; z-index: 20; left: 8px; right: 8px; top: calc(100% - 4px); padding: 8px 10px; border-radius: 8px; border: 1px solid var(--accent); background: #34443a; box-shadow: 0 6px 18px rgb(0 0 0 / 45%); color: var(--ink); font-size: 12px; line-height: 1.35; pointer-events: none; }
 .setting-row .row-status { flex: 1 0 100%; display: block; color: var(--accent); font-size: 12px; }
 .setting-row .row-error { color: var(--amber); }
 .equalizer { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: start; gap: 6px; padding: 12px 0 12px; }
