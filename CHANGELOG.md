@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+- `.deb` package (`packaging/deb/build.sh`, built in an Ubuntu 24.04 container) with a bundled Python 3.12 runtime; verified on Ubuntu 24.04 and 26.04 (install, upgrade, remove, purge).
+- The PCM repair script is looked up in `~/.local/bin` first, then in the application's `install/` directory.
+
 ### Changed
 - `install/install.sh` rebuilds the UI when the frontend sources are newer than the build, so re-running it after an update picks up UI changes.
 - README: added an "Updating" section.

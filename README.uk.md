@@ -71,6 +71,10 @@ sudo udevadm control --reload-rules
 
 Це саме правило, встановлене наведеною командою `sudo install -m644`, надає активній сесії доступ до `/dev/uinput` для призначених комбінацій клавіш і медіаклавіш. Для запуску команд і файлів `.desktop` у графічній сесії виконайте в її терміналі `systemctl --user import-environment WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS` перед запуском або перезапуском служби. Введення клавіш через uinput працює незалежно від цих змінних.
 
+## Встановлення з .deb (Ubuntu 24.04+, amd64)
+
+Node.js і збірка не потрібні. Завантажте `logi-tune-ubuntu_<версія>_amd64.deb` зі сторінки [Releases](https://github.com/makshc2/logi-tune-ubuntu/releases) і встановіть: `sudo apt install ./logi-tune-ubuntu_0.1.0-1_amd64.deb`. Пакет має власний Python 3.12, службу користувача, ярлик, udev-правило та обхід тихого динаміка. Видалення: `sudo apt remove logi-tune-ubuntu` (налаштування в `~/.local/state/logi-tune-ubuntu` лишаються). Не поєднуйте `.deb` з `install/install.sh`. Збірка: `packaging/deb/build.sh` (потрібен Docker). Правило WirePlumber використовує формат 0.5 (Ubuntu 25.04+), у 0.4 (Ubuntu 24.04) воно ігнорується, а таймер PCM працює.
+
 ## Оновлення
 
 ```sh

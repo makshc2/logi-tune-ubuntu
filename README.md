@@ -44,6 +44,16 @@ journalctl --user -u logi-tune-ubuntu.service -b
 systemctl --user restart logi-tune-ubuntu.service   # after updating the code
 ```
 
+### Install from a .deb (Ubuntu 24.04+, amd64)
+
+No Node.js, uv or build step is needed. Download `logi-tune-ubuntu_<version>_amd64.deb` from the [Releases](https://github.com/makshc2/logi-tune-ubuntu/releases) page and install it with apt, which pulls in the dependencies:
+
+```sh
+sudo apt install ./logi-tune-ubuntu_0.1.0-1_amd64.deb
+```
+
+The package installs the app under `/usr/lib/logi-tune-ubuntu` with its own Python 3.12 runtime, a user service and desktop entry, the USB udev rule, and the quiet-speaker workaround (PCM timer and WirePlumber rule). The service is enabled for every user at login and restarted for users who are logged in during the install. Find "Logitech Panel" in the application menu. `sudo apt remove logi-tune-ubuntu` stops and removes it; your settings in `~/.local/state/logi-tune-ubuntu` are never touched. To disable the quiet-speaker workaround: `systemctl --user disable --now logi-dock-pcm.timer`. Verify the file with `sha256sum` against the value in the release notes. Build it yourself with `packaging/deb/build.sh` (needs Docker; output in `dist/`). Do not mix the .deb with `install/install.sh`: use one or the other.
+
 ### USB access
 
 `install/70-logi-tune-ubuntu.rules` grants the active session access (uaccess) to the hidraw nodes of the supported models, the C920 V4L2 node and `/dev/uinput` (needed for assigned key combinations). Install it with `--with-udev` or manually:
@@ -56,6 +66,8 @@ sudo udevadm control --reload-rules
 Reconnect the devices afterwards. For launching commands and `.desktop` files from button assignments, import the session environment before (re)starting the service: `systemctl --user import-environment WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS`.
 
 ### Quiet Logi Dock speaker workaround
+
+The WirePlumber rule uses the 0.5 configuration format (Ubuntu 25.04 and newer); WirePlumber 0.4 (Ubuntu 24.04) ignores it, while the PCM timer still works there.
 
 The dock's PCM control reports a 0.00–0.39 dB scale, so hardware volume can drop PCM to zero. `install/install.sh --dock-fix` installs:
 
