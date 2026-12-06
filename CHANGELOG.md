@@ -4,14 +4,12 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-06
+
+First public release (pre-release / beta).
+
 ### Added
 - English localization of the panel, tray, GUI window and service messages; language selector in the panel (`GET`/`PUT /api/language`), default from the system locale.
-
-## [0.1.0] - Unreleased
-
-First public release.
-
-### Added
 - Panel for Logi Dock: PipeWire volume/mute, default input/output, digital-mic profile, headset capture, name and equalizer over HID, firmware and serial, sound test.
 - Panel for C920 PRO: V4L2 controls, live preview, mirror, save frame.
 - Panel for MX Master 3S and MX Keys S over HID++: battery, Easy-Switch hosts, DPI, SmartShift, wheels, F1–F12 mode, backlight.
@@ -29,3 +27,5 @@ First public release.
 - The documentation is partly Ukrainian only.
 - RightLight, RightSight, firmware updates, Logitech ID and telemetry are out of scope.
 
+[Unreleased]: https://github.com/makshc2/logi-tune-ubuntu/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/makshc2/logi-tune-ubuntu/releases/tag/v0.1.0
