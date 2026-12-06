@@ -28,7 +28,8 @@ cp -a docs "$PKG$APP/docs"
 cp -a frontend/dist "$PKG$APP/frontend/dist"
 install -m755 install/logi-dock-pcm.sh "$PKG$APP/install/logi-dock-pcm.sh"
 # trim parts of the bundled interpreter the service never uses
-PYHOME=$(echo "$PKG$APP"/python/cpython-3.12*)
+PYHOME=$(ls -d "$PKG$APP"/python/cpython-3.12.*-linux-x86_64-gnu | head -1)
+[ -d "$PYHOME/lib" ] || { echo "bundled Python not found" >&2; exit 1; }
 rm -rf "$PYHOME"/lib/python3.12/test "$PYHOME"/lib/python3.12/idlelib "$PYHOME"/lib/python3.12/tkinter \
     "$PYHOME"/lib/python3.12/turtledemo "$PYHOME"/lib/python3.12/turtle.py "$PYHOME"/lib/python3.12/ensurepip \
     "$PYHOME"/lib/tcl* "$PYHOME"/lib/tk* "$PYHOME"/lib/libtcl* "$PYHOME"/lib/libtk* "$PYHOME"/lib/itcl* "$PYHOME"/lib/thread* \
