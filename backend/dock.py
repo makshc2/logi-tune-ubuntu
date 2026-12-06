@@ -13,6 +13,16 @@ from .usb import attribute, nodes_for, usb_devices
 
 log = logging.getLogger(__name__)
 
+PCM_SCRIPT = "logi-dock-pcm.sh"
+
+
+def pcm_script() -> str:
+    """Path of the PCM repair script: a user copy in ~/.local/bin wins, else the one shipped with the app."""
+    user = Path.home() / ".local/bin" / PCM_SCRIPT
+    bundled = Path(__file__).resolve().parents[1] / "install" / PCM_SCRIPT
+    return str(user if user.is_file() or not bundled.is_file() else bundled)
+
+
 
 def run(*command: str) -> str:
     return subprocess.run(
@@ -253,7 +263,7 @@ def repair_pcm() -> dict:
             if read_pcm(devices[0]) == 99:
                 message = t("device.dock.repair.already")
             else:
-                run(str(Path.home() / ".local/bin/logi-dock-pcm.sh"))
+                run(pcm_script())
                 message = t("device.dock.repair.restored")
         except (OSError, subprocess.SubprocessError, ValueError):
             error = t("device.dock.repair.hint")

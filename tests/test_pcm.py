@@ -44,6 +44,19 @@ def test_repair_checks_actual_playback_before_invoking_script(monkeypatch):
     assert not commands
     volume[0] = 0
     assert dock.repair_pcm()["unavailable"] is None
+    assert commands == [(dock.pcm_script(),)]
+
+
+def test_pcm_script_prefers_user_copy_then_bundled(tmp_path, monkeypatch):
     from pathlib import Path
 
-    assert commands == [(str(Path.home() / ".local/bin/logi-dock-pcm.sh"),)]
+    from backend import dock
+
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    bundled = Path(dock.__file__).resolve().parents[1] / "install" / dock.PCM_SCRIPT
+    assert bundled.is_file()
+    assert dock.pcm_script() == str(bundled)
+    user = tmp_path / ".local/bin" / dock.PCM_SCRIPT
+    user.parent.mkdir(parents=True)
+    user.write_text("#!/bin/sh\n")
+    assert dock.pcm_script() == str(user)

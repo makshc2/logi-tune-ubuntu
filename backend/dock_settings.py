@@ -9,7 +9,7 @@ import wave
 from pathlib import Path
 
 from . import dock_hid, dock_protocol, eq_store
-from .dock import _repair_lock, audio_graph, read_pcm, run
+from .dock import _repair_lock, audio_graph, pcm_script, read_pcm, run
 from .i18n import t
 from .settings import Change, Option, Setting, validate
 from .usb import usb_devices
@@ -218,7 +218,7 @@ def rename(name: str):
 def ensure_pcm(usb):
     pcm = read_pcm(usb)
     if pcm != 99:
-        run(str(Path.home() / ".local/bin/logi-dock-pcm.sh"))
+        run(pcm_script())
         pcm = read_pcm(usb)
         if pcm != 99:
             raise ValueError(t("device.dock.error.pcm_restore"))
