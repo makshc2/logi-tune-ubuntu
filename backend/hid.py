@@ -422,6 +422,13 @@ _capabilities = {}
 _records = {}
 
 
+def forget_slot(receiver, slot):
+    with _scan_lock:
+        for key in [k for k in _capabilities if k[0] == receiver and k[1] == slot]:
+            del _capabilities[key]
+            _records.pop(key, None)
+
+
 def static_fields(count, records, features):
     group = t("device.hid.group.firmware")
     result = [field(t("device.hid.field.feature_count"), count, group)]

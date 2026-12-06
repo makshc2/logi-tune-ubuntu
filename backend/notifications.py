@@ -3,7 +3,7 @@ import os
 from contextlib import ExitStack
 
 from . import button_actions, button_map
-from .hid import REPORT_LENGTHS, HidError, Receiver, open_receiver, pressed_controls
+from .hid import REPORT_LENGTHS, HidError, Receiver, forget_slot, open_receiver, pressed_controls
 
 Routes = dict[Receiver, set[tuple[int, int]]]
 Buttons = dict[tuple[Receiver, int], tuple[int, str]]
@@ -15,6 +15,16 @@ def matches_notification(packet: bytes, routes: set[tuple[int, int]]) -> bool:
         and len(packet) == REPORT_LENGTHS.get(packet[0])
         and packet[3] & 0x0F == 0
         and (packet[1], packet[2]) in routes
+    )
+
+
+def is_link_up(packet: bytes) -> bool:
+    return (
+        len(packet) >= 5
+        and packet[0] in REPORT_LENGTHS
+        and len(packet) == REPORT_LENGTHS[packet[0]]
+        and packet[2] == 0x41
+        and not packet[4] & 0x40
     )
 
 
@@ -90,6 +100,9 @@ class BoltNotifications:
             self.on_change()
         elif self.receive_buttons(receiver, packet):
             return
+        elif is_link_up(packet):
+            forget_slot(receiver, packet[1])
+            self.on_change()
         elif matches_notification(packet, self.routes[receiver]):
             self.on_change()
 
