@@ -275,25 +275,32 @@ def test_mic_led_follows_system_mute_and_reasserts(monkeypatch):
     from backend import dock_mic_led
 
     async def check():
-        state = [(False, False)]
+        state = {"muted": False, "joined": False}
         writes = []
         monkeypatch.setattr(dock_mic_led, "POLL_SECONDS", 0.01)
-        monkeypatch.setattr(dock_mic_led, "REFRESH_SECONDS", 0.1)
+        monkeypatch.setattr(dock_mic_led, "REFRESH_SECONDS", 0.2)
+        monkeypatch.setattr(dock_mic_led, "JOIN_REASSERT", (0.03, 0.06))
         task = asyncio.create_task(
             dock_mic_led.sync(
-                read=lambda usb: state[0],
+                scan=lambda usb: (7, state["joined"]),
+                read_mute=lambda source: state["muted"],
                 write=lambda usb, off_hook, mute: writes.append((off_hook, mute)),
                 docks=lambda: ["dock"],
             )
         )
         try:
             await asyncio.sleep(0.05)
-            assert writes == [(False, False)]
-            state[0] = (True, True)
+            assert writes == [(False, False)]  # steady state: one write, not one per poll
+            state["muted"] = True
             await asyncio.sleep(0.05)
-            assert writes[-1] == (True, True) and len(writes) == 2
-            await asyncio.sleep(0.25)  # Meet may have overwritten the LED: system state returns
-            assert len(writes) >= 4 and set(writes[2:]) == {(True, True)}
+            assert writes[-1] == (False, True) and len(writes) == 2  # a change is written at once
+            state["joined"] = True
+            await asyncio.sleep(0.15)  # Meet joins: initial write, then quick re-asserts
+            joined = [w for w in writes if w == (True, True)]
+            assert len(joined) >= 3
+            before = len(writes)
+            await asyncio.sleep(0.5)  # Meet may overwrite the LED: system state returns
+            assert len(writes) > before and set(writes[before:]) == {(True, True)}
         finally:
             task.cancel()
             with suppress(asyncio.CancelledError):
@@ -302,17 +309,18 @@ def test_mic_led_follows_system_mute_and_reasserts(monkeypatch):
     asyncio.run(check())
 
 
-def test_mic_led_survives_read_errors_and_missing_dock():
+def test_mic_led_survives_read_errors_and_missing_dock(monkeypatch):
     from backend import dock_mic_led
 
     async def check():
         calls = []
 
-        def read(usb):
+        def scan(usb):
             raise OSError("pw-dump")
 
+        monkeypatch.setattr(dock_mic_led, "POLL_SECONDS", 0.01)
         task = asyncio.create_task(
-            dock_mic_led.sync(read=read, write=lambda *a: calls.append(a), docks=lambda: ["dock"])
+            dock_mic_led.sync(scan=scan, write=lambda *a: calls.append(a), docks=lambda: ["dock"])
         )
         try:
             await asyncio.sleep(0.05)
