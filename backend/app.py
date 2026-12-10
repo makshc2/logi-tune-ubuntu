@@ -151,8 +151,9 @@ async def watch_inputs(probe: Probe):
     while True:
         # A device notification (reconnect, wake) marks the probe dirty: re-read within a second
         # instead of waiting out the TTL, so mapped buttons are restored right after a wake.
-        for _ in range(int(probe.ttl)):
-            await asyncio.sleep(1)
+        deadline = time.monotonic() + probe.ttl
+        while (left := deadline - time.monotonic()) > 0:
+            await asyncio.sleep(min(1, left))
             if probe.dirty:
                 break
         await asyncio.shield(probe.start_if_due())
