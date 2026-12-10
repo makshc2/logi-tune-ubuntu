@@ -282,8 +282,8 @@ def test_mic_led_follows_system_mute_and_reasserts(monkeypatch):
         monkeypatch.setattr(dock_mic_led, "JOIN_REASSERT", (0.03, 0.06))
         task = asyncio.create_task(
             dock_mic_led.sync(
-                scan=lambda usb: (7, state["joined"]),
-                read_mute=lambda source: state["muted"],
+                find=lambda usb: 7,
+                read=lambda source: (state["joined"], state["muted"]),
                 write=lambda usb, off_hook, mute: writes.append((off_hook, mute)),
                 docks=lambda: ["dock"],
             )
@@ -315,12 +315,12 @@ def test_mic_led_survives_read_errors_and_missing_dock(monkeypatch):
     async def check():
         calls = []
 
-        def scan(usb):
+        def find(usb):
             raise OSError("pw-dump")
 
         monkeypatch.setattr(dock_mic_led, "POLL_SECONDS", 0.01)
         task = asyncio.create_task(
-            dock_mic_led.sync(scan=scan, write=lambda *a: calls.append(a), docks=lambda: ["dock"])
+            dock_mic_led.sync(find=find, write=lambda *a: calls.append(a), docks=lambda: ["dock"])
         )
         try:
             await asyncio.sleep(0.05)
