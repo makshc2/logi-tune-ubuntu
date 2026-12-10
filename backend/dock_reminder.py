@@ -109,13 +109,8 @@ BROWSERS = ("chrome", "chromium", "firefox", "brave", "msedge", "opera", "vivald
 JOIN_POLL_SECONDS = 2
 
 
-def meet_joined() -> bool:
-    """True while a browser is capturing the microphone, i.e. a web call is in progress."""
-    try:
-        result = subprocess.run(["pw-dump"], capture_output=True, text=True, check=True, timeout=5)
-        objects = json.loads(result.stdout)
-    except (OSError, subprocess.SubprocessError, ValueError):
-        return False
+def browser_capturing(objects: list[dict]) -> bool:
+    """True if a browser has a running microphone capture stream in a pw-dump listing."""
     for obj in objects:
         info = obj.get("info") or {}
         props = info.get("props") or {}
@@ -127,6 +122,15 @@ def meet_joined() -> bool:
         if any(browser in name.lower() for browser in BROWSERS):
             return True
     return False
+
+
+def meet_joined() -> bool:
+    """True while a browser is capturing the microphone, i.e. a web call is in progress."""
+    try:
+        result = subprocess.run(["pw-dump"], capture_output=True, text=True, check=True, timeout=5)
+        return browser_capturing(json.loads(result.stdout))
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return False
 
 
 async def run(

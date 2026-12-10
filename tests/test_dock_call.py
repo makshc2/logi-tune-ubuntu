@@ -260,3 +260,66 @@ def test_meet_joined_detects_running_browser_capture(monkeypatch):
     assert dock_reminder.meet_joined()
     stub([node("chrome", state="idle"), node("chrome", media="Stream/Output/Audio"), node("zoom")])
     assert not dock_reminder.meet_joined()
+
+
+def test_telephony_led_report_matches_meet_capture():
+    from backend import dock_protocol
+
+    assert dock_protocol.encode_telephony_leds(False, False) == bytes.fromhex("030000")
+    assert dock_protocol.encode_telephony_leds(True, False) == bytes.fromhex("030100")
+    assert dock_protocol.encode_telephony_leds(False, True) == bytes.fromhex("030200")
+    assert dock_protocol.encode_telephony_leds(True, True) == bytes.fromhex("030300")
+
+
+def test_mic_led_follows_system_mute_and_reasserts(monkeypatch):
+    from backend import dock_mic_led
+
+    async def check():
+        state = [(False, False)]
+        writes = []
+        monkeypatch.setattr(dock_mic_led, "POLL_SECONDS", 0.01)
+        monkeypatch.setattr(dock_mic_led, "REFRESH_SECONDS", 0.1)
+        task = asyncio.create_task(
+            dock_mic_led.sync(
+                read=lambda usb: state[0],
+                write=lambda usb, off_hook, mute: writes.append((off_hook, mute)),
+                docks=lambda: ["dock"],
+            )
+        )
+        try:
+            await asyncio.sleep(0.05)
+            assert writes == [(False, False)]
+            state[0] = (True, True)
+            await asyncio.sleep(0.05)
+            assert writes[-1] == (True, True) and len(writes) == 2
+            await asyncio.sleep(0.25)  # Meet may have overwritten the LED: system state returns
+            assert len(writes) >= 4 and set(writes[2:]) == {(True, True)}
+        finally:
+            task.cancel()
+            with suppress(asyncio.CancelledError):
+                await task
+
+    asyncio.run(check())
+
+
+def test_mic_led_survives_read_errors_and_missing_dock():
+    from backend import dock_mic_led
+
+    async def check():
+        calls = []
+
+        def read(usb):
+            raise OSError("pw-dump")
+
+        task = asyncio.create_task(
+            dock_mic_led.sync(read=read, write=lambda *a: calls.append(a), docks=lambda: ["dock"])
+        )
+        try:
+            await asyncio.sleep(0.05)
+            assert not task.done() and not calls
+        finally:
+            task.cancel()
+            with suppress(asyncio.CancelledError):
+                await task
+
+    asyncio.run(check())

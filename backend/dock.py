@@ -23,7 +23,6 @@ def pcm_script() -> str:
     return str(user if user.is_file() or not bundled.is_file() else bundled)
 
 
-
 def run(*command: str) -> str:
     return subprocess.run(
         command,

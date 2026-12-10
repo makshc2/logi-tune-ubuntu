@@ -24,6 +24,7 @@ from . import (
     button_map,
     camera_settings,
     dock_call,
+    dock_mic_led,
     dock_reminder,
     dock_settings,
     google_calendar,
@@ -175,13 +176,15 @@ async def lifespan(app: FastAPI):
     watcher = asyncio.create_task(watch_inputs(inputs))
     listener = asyncio.create_task(dock_call.listen())
     reminder = asyncio.create_task(dock_reminder.run())
+    mic_led = asyncio.create_task(dock_mic_led.run_sync())
     try:
         yield
     finally:
         watcher.cancel()
         listener.cancel()
         reminder.cancel()
-        await asyncio.gather(watcher, listener, reminder, return_exceptions=True)
+        mic_led.cancel()
+        await asyncio.gather(watcher, listener, reminder, mic_led, return_exceptions=True)
         try:
             outcomes = await asyncio.gather(
                 *(probe.task for probe in probes if probe.task), return_exceptions=True

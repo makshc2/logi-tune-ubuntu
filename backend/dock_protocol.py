@@ -191,6 +191,11 @@ def is_call_press(data: bytes, index: int) -> bool:
     ) and frame.params[:1] == b"\x00"
 
 
+def encode_telephony_leds(off_hook: bool, mute: bool) -> bytes:
+    """Вихідний report `0x03`: біт 0 — Off-Hook, біт 1 — Mute (так його пише Meet через WebHID)."""
+    return bytes((TELEPHONY_REPORT, int(off_hook) | int(mute) << 1, 0))
+
+
 def decode_telephony(data: bytes) -> Telephony:
     if len(data) < 2 or data[0] != TELEPHONY_REPORT:
         raise DockProtocolError(t("device.dock.proto.not_telephony"))

@@ -174,3 +174,12 @@ def call_light_index(usb: Path) -> int | None:
             return feature_index(fd, protocol.FEATURE_CALL_LIGHT)
     except (OSError, protocol.DockProtocolError):
         return None
+
+
+def write_telephony_leds(usb: Path, off_hook: bool, mute: bool) -> None:
+    """Set the dock's mic LED. Output report 0x03 only; no HID++ traffic, so it is cheap to repeat."""
+    with open_dock(usb) as fd:
+        try:
+            os.write(fd, protocol.encode_telephony_leds(off_hook, mute))
+        except OSError as error:
+            raise DockHidError(t("device.dock.hid.open_failed")) from error
