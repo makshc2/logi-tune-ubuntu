@@ -1,6 +1,7 @@
 import json
 import logging
 import os
+import struct
 import tempfile
 import threading
 from contextlib import contextmanager
@@ -148,6 +149,28 @@ def sync_diverts(device, serial, index, records):
     for cid, record in records.items():
         if record.divertable and cid not in PRIMARY:
             device.request(index, 3, hid.divert_params(cid, f"{cid:04X}" in saved))
+
+
+def verify_diverts(device, serial, index, records):
+    """Re-send the divert for mapped buttons the device no longer reports as diverted.
+
+    Diverts live in the device's RAM: a sleep/wake, power cycle or host switch drops them
+    without any notice the service can rely on, and the buttons silently fall back to their
+    factory action until the next sync.
+    """
+    healed = []
+    for cid in actions(serial):
+        number = int(cid, 16)
+        record = records.get(number)
+        if number in PRIMARY or record is None or not record.divertable:
+            continue
+        reporting = device.request(index, 2, struct.pack("!H", number))
+        if len(reporting) < 3 or not reporting[2] & 0x01:
+            device.request(index, 3, hid.divert_params(number, True))
+            healed.append(cid)
+    if healed:
+        log.info("Перехоплення кнопок відновлено: %s.", ", ".join(healed))
+    return healed
 
 
 @contextmanager

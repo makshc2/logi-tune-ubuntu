@@ -476,6 +476,12 @@ def inspect_slot(device, receiver, receiver_id, pair, result):
                 _records[key] = records
             static = partial(static_fields, count, records, features)
             _capabilities[key] = reported_name or name, features, static
+        else:
+            from . import button_map
+
+            index = _capabilities[key][1].get(0x1B04)
+            if index is not None:
+                button_map.verify_diverts(device, serial, index, _records.get(key, {}))
         page["name"], features, static = _capabilities[key]
         fields.extend(active_fields(device, features))
         fields.extend(static())

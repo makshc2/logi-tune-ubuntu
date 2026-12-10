@@ -103,6 +103,7 @@ class FakeMouse:
         self.sent = []
         self.disk = []
         self.silent = set()
+        self.dropped = set()  # cids the device has forgotten the divert of (sleep, power cycle)
 
     @contextmanager
     def open(self, receiver, mode=os.O_RDWR):
@@ -122,6 +123,9 @@ class FakeMouse:
             return request[4:]
         if function == 0:
             return bytes((len(self.raw),))
+        if function == 2:
+            cid = request[4:6].hex()
+            return bytes.fromhex(cid) + bytes((0 if cid in self.dropped else 1, 0, 0))
         assert function == 1
         return self.raw[params[0] if params else 0]
 
@@ -379,3 +383,20 @@ def test_pressed_set_cleared_when_slot_leaves():
         assert notes.pressed == {}
 
     asyncio.run(check())
+
+
+def test_cached_slot_restores_diverts_the_device_dropped(mouse, monkeypatch):
+    seed({SERIAL: {"0053": CHORD, "0056": CHORD}})
+    hid._capabilities.clear()
+    hid._records.clear()
+    monkeypatch.setattr(hid, "device_features", lambda device: (2, {0x1B04: INDEX}))
+    monkeypatch.setattr(hid, "active_fields", lambda device, features: [])
+    device = hid.Peripheral(7, 2)
+    pair = bytes.fromhex("520234b0e2320d5c")
+    assert hid.inspect_slot(device, RECEIVER, "R", pair, {}) == KEY
+    mouse.sent.clear()
+    assert hid.inspect_slot(device, RECEIVER, "R", pair, {}) == KEY
+    assert mouse.sent == []  # still diverted: nothing is written
+    mouse.dropped = {"0053"}  # the mouse woke up and forgot one divert, no link notification
+    assert hid.inspect_slot(device, RECEIVER, "R", pair, {}) == KEY
+    assert mouse.sent == ["0053030000"]
