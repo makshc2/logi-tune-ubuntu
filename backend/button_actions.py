@@ -107,6 +107,8 @@ def session_listening():
 
 
 def inject(codes):
+    # The keyboard may be missing if /dev/uinput was not accessible yet when the service started.
+    ensure_keyboard()
     deadline = time.monotonic() + LISTEN_TIMEOUT
     while not session_listening():
         if time.monotonic() >= deadline:

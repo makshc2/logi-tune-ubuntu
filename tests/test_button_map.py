@@ -330,13 +330,19 @@ def test_lifespan_rescans_without_http(monkeypatch):
         calls.append(None)
 
     fake_service(monkeypatch, journal, reader)
+    monkeypatch.setattr(
+        service.button_actions,
+        "ensure_keyboard",
+        lambda: journal.append(f"create before scan {len(calls) + 1}"),
+    )
 
     async def check():
         async with service.lifespan(service.app):
             await wait_until(lambda: len(calls) >= 2)
 
     asyncio.run(check())
-    assert len(calls) >= 2 and journal == ["clear", "keyboard", "notifications"]
+    assert len(calls) >= 2
+    assert journal == ["create before scan 1", "clear", "keyboard", "notifications"]
 
 
 def test_shutdown_during_scan(monkeypatch):

@@ -105,6 +105,14 @@ def test_perform_writes_chord_only_when_listener_ready(keyboard):
     assert button_actions.UI_DEV_DESTROY not in keyboard.calls
 
 
+def test_perform_creates_missing_keyboard(keyboard):
+    hold(keyboard)
+    button_actions.perform(Keys(codes=[29, 30]))
+    assert button_actions.injection_status() == "ready"
+    assert keyboard.calls.count(button_actions.UI_DEV_CREATE) == 1
+    assert [frame(data) for data in keyboard.writes] == [CHORD]
+
+
 def test_command_and_desktop_run_without_shell(keyboard, monkeypatch):
     runs = []
 

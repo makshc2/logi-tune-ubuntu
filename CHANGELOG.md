@@ -8,6 +8,9 @@ All notable changes to this project are documented here. The format follows [Kee
 - Screenshots (sample data) in the README and on the GitHub Pages site.
 - Issue templates (bug report, unsupported device), `SECURITY.md` and a Support section in the README.
 
+### Fixed
+- Assigned mouse and keyboard buttons did nothing after a service start until the buttons page was opened: the virtual keyboard is now created at startup, and again on a press if it is missing.
+
 ## [0.1.1] - 2026-12-06
 
 ### Added

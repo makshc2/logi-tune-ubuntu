@@ -177,6 +177,9 @@ async def lifespan(app: FastAPI):
         Probe(read_camera, (DeviceId.camera,), 5),
     ]
     app.state.probes = {device: probe for probe in probes for device in probe.devices}
+    # The first scan diverts the mapped buttons, so the keyboard that replays their actions
+    # must exist before it, not only once someone opens the buttons page.
+    button_actions.ensure_keyboard()
     for probe in probes:
         probe.start_if_due()
     watcher = asyncio.create_task(watch_inputs(inputs))
